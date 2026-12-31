@@ -1,0 +1,49 @@
+<div class="sub-title" style="font-size:18px"><span class="orange-slash">/</span>📚 Теорія до цієї практики</div><div class="body cols-2" style="margin:0"><div class="card"><div class="card-kicker">Час у мілісекундах</div><div class="txt"><code>Date.now()</code> — скільки мілісекунд минуло з 1 січня 1970 року. В одній добі 24 × 60 × 60 × 1000 = <strong>86 400 000</strong> мс. Ділимо і відкидаємо дробову частину <code>Math.floor</code> — отримуємо номер дня, однаковий для всіх сьогодні.</div><div class="code-win" data-file="Номер дня"><pre class="code">Math.floor(Date.now() / 86400000) // 20454</pre></div></div><div class="card"><div class="card-kicker">Остача від ділення %</div><div class="txt"><code>a % b</code> — що лишиться після ділення націло. Результат завжди від 0 до b − 1, тож будь-яке велике число «загортається по колу» в потрібний діапазон.</div><div class="code-win" data-file="Приклади"><pre class="code">20454 % 10  // 4  → сторінка 4 + 1 = 5
+20454 % 30  // 24 → 25-те фото у списку
+20455 % 30  // 25 → завтра — наступне</pre></div></div><div class="card"><div class="card-kicker">Дата рядком</div><div class="txt"><code>new Date().toISOString()</code> дає <code>"2027-01-15T08:30:00.000Z"</code>; <code>.slice(0, 10)</code> лишає <code>"2027-01-15"</code>. Цей рядок ми покажемо у вікні і використаємо як «сьогодні» в кеші (практика 3).</div></div><div class="card"><div class="card-kicker">Розгортання обʼєкта ...</div><div class="txt"><code>{ ...shape(info), date, image }</code> — копіюємо всі поля з <code>shape(info)</code> і додаємо два нових. Так не треба переписувати <code>id</code>, <code>author</code>, <code>full</code> вручну.</div></div></div><div class="sub-title" style="font-size:18px;margin-top:6px"><span class="orange-slash">/</span>🧩 Розвʼязок крок за кроком</div><div class="big-idea" style="font-size:clamp(17px,1.6vw,22px)">«Фото дня» — вибір без випадковості: номер дня визначає сторінку і місце у списку.</div><div class="sos-steps"><div class="sos-step"><div class="sos-n">1</div><div class="stack"><div class="card-title">Номер дня</div><div class="txt"><code>Math.floor(Date.now() / 86400000)</code> — скільки повних днів минуло з 1970 року. Однаковий у всіх сьогодні.</div></div></div><div class="sos-step"><div class="sos-n">2</div><div class="stack"><div class="card-title">Сторінка і місце</div><div class="txt"><code>(n % 10) + 1</code> — сторінка від 1 до 10, <code>n % list.length</code> — місце в списку. Остача від ділення — «по колу».</div></div></div><div class="sos-step"><div class="sos-n">3</div><div class="stack"><div class="card-title">Відповідь</div><div class="txt">Те саме, що й у галереї (<code>shape</code>), плюс <code>date</code> і велика картинка <code>image</code>.</div><div class="code-win" data-file="src/main/photos.js"><pre class="code">// 🌐 Фото з інтернету: галерея, фото дня, офлайн-режим.
+import { ipcMain, net } from 'electron'
+import { API, PER_PAGE, TIMEOUT } from './config'
+// ✏️ Практика 3: import { readCache, writeCache } from './cache'
+
+// запит з таймаутом: не чекаємо вічно, якщо сервер мовчить
+async function getJSON(url) {
+  const res = await net.fetch(url, { signal: AbortSignal.timeout(TIMEOUT) })
+  if (!res.ok) throw new Error('Сервер відповів ' + res.status)
+  return res.json()
+}
+
+// одне фото з API → обʼєкт, зручний для React
+function shape(p) {
+  return {
+    id: p.id,
+    author: p.author,
+    width: p.width,
+    height: p.height,
+    page: p.url, // сторінка автора на Unsplash
+    thumb: `${API}/id/${p.id}/400/250`,
+    full: p.download_url // оригінал — великий файл для завантаження
+  }
+}
+
+// ---------- Практика 1: галерея ----------
+async function listPhotos(page = 1) {
+  const list = await getJSON(`${API}/v2/list?page=${page}&amp;limit=${PER_PAGE}`)
+  return { photos: list.map(shape), from: 'net' }
+}
+
+// ---------- Практика 2: фото дня ----------
+async function photoOfDay() {
+  const today = new Date().toISOString().slice(0, 10) // 2027-01-15
+  // «фото дня» без випадковості: номер дня → сторінка і місце у списку.
+  // Сьогодні в усіх однакове фото, завтра — інше.
+  const n = Math.floor(Date.now() / 86400000) // скільки днів минуло з 1970 року
+  const list = await getJSON(`${API}/v2/list?page=${(n % 10) + 1}&amp;limit=30`)
+  const info = list[n % list.length]
+  return { ...shape(info), date: today, image: `${API}/id/${info.id}/1280/720` }
+}
+
+export function setupPhotos() {
+  ipcMain.handle('photos:list', (_e, page) =&gt; listPhotos(Number(page) || 1))
+  ipcMain.handle('net:online', () =&gt; net.isOnline())
+  ipcMain.handle('photos:day', () =&gt; photoOfDay())
+}</pre></div></div></div></div>

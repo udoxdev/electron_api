@@ -1,0 +1,65 @@
+<div class="sub-title" style="font-size:18px"><span class="orange-slash">/</span>📚 Теорія до цієї практики</div><div class="body cols-2" style="margin:0"><div class="card"><div class="card-kicker">Map — словник «ключ → значення»</div><div class="txt"><code>map.set(key, value)</code>, <code>map.get(key)</code>, <code>map.delete(key)</code>. Нам потрібні дві: <code>waiting</code> (адреса → що ми попросили) і <code>items</code> (id → DownloadItem), щоб за id з вікна знайти, що ставити на паузу.</div><div class="code-win" data-file="Приклад"><pre class="code">const items = new Map()
+items.set('237-1', item)
+items.get('237-1')?.pause() // ?. — якщо немає, нічого не робимо</pre></div></div><div class="card"><div class="card-kicker">Життя одного завантаження</div><div class="txt">Подія <code>updated</code> приходить багато разів: стан <code>progressing</code> або <code>interrupted</code> (пауза окремо перевіряється <code>item.isPaused()</code>). Подія <code>done</code> — один раз: <code>completed</code>, <code>cancelled</code> або <code>interrupted</code>.</div><div class="code-win" data-file="Стани"><pre class="code">downloadURL → will-download
+   └─ updated: progressing ⇄ paused (isPaused)
+   └─ done:    completed | cancelled | interrupted</pre></div></div><div class="card"><div class="card-kicker">on і once</div><div class="txt"><code>item.on('updated', …)</code> — слухаємо щоразу. <code>item.once('done', …)</code> — лише один раз, після чого слухач сам прибирається. Для «кінця» завжди <code>once</code>.</div></div><div class="card"><div class="card-kicker">Main → вікно: webContents.send</div><div class="txt">Досі вікно питало, а main відповідав. Тепер main сам надсилає новини: <code>win.webContents.send('download:update', дані)</code>. У preload <code>onDownload</code> вже підписаний через <code>ipcRenderer.on</code> і повертає функцію-відписку — як <code>onChange</code> з уроку 7.</div></div></div><div class="sub-title" style="font-size:18px;margin-top:6px"><span class="orange-slash">/</span>🧩 Розвʼязок крок за кроком</div><div class="big-idea" style="font-size:clamp(17px,1.6vw,22px)">Менеджер завантажень: запускаємо <code>downloadURL</code>, а все інше — події <code>DownloadItem</code>.</div><div class="sos-steps"><div class="sos-step"><div class="sos-n">1</div><div class="stack"><div class="card-title">Як ми впізнаємо своє завантаження</div><div class="txt"><code>download:start</code> кладе в <code>waiting</code> пару «адреса → id і назва», а <code>will-download</code> знаходить її за <code>item.getURL()</code>. Далі <code>item</code> живе в <code>items</code> за id — так працюють пауза і скасування.</div></div></div><div class="sos-step"><div class="sos-n">2</div><div class="stack"><div class="card-title">Прогрес і завершення</div><div class="txt"><code>updated</code> — шлемо стан у вікно і смужку на іконку. <code>done</code> — прибираємо смужку, шлемо фінальний стан, показуємо сповіщення з кліком «показати в папці».</div><div class="code-win" data-file="src/main/downloads.js"><pre class="code">// ⬇️ Менеджер завантажень: прогрес, пауза, скасування, сповіщення.
+import { ipcMain, Notification, shell } from 'electron'
+import { mkdirSync } from 'fs'
+import { join } from 'path'
+import { DOWNLOAD_DIR } from './config'
+
+const waiting = new Map() // url → { id, name } — що ми попросили завантажити
+const items = new Map() // id → DownloadItem — завантаження, що вже йдуть
+
+const safeName = (s) =&gt; String(s).replace(/[\\/:*?"&lt;&gt;|]+/g, '').replace(/\s+/g, '-').slice(0, 60)
+
+export function setupDownloads(win) {
+  const send = (data) =&gt; win.webContents.send('download:update', data)
+
+  // кожне завантаження з цього вікна проходить через подію will-download
+  win.webContents.session.on('will-download', (_event, item) =&gt; {
+    const job = waiting.get(item.getURL()) || { id: String(Date.now()), name: item.getFilename() }
+    waiting.delete(item.getURL())
+    mkdirSync(DOWNLOAD_DIR(), { recursive: true })
+    const path = join(DOWNLOAD_DIR(), job.name)
+    item.setSavePath(path) // без цього Electron спитає, куди зберегти
+    items.set(job.id, item)
+
+    const report = (state) =&gt;
+      send({ id: job.id, name: job.name, path, state, received: item.getReceivedBytes(), total: item.getTotalBytes() })
+
+    item.on('updated', (_e, state) =&gt; {
+      const total = item.getTotalBytes()
+      if (total) win.setProgressBar(item.getReceivedBytes() / total) // прогрес на іконці в панелі задач
+      report(item.isPaused() ? 'paused' : state) // 'progressing' | 'interrupted'
+    })
+
+    item.once('done', (_e, state) =&gt; {
+      items.delete(job.id)
+      win.setProgressBar(-1) // прибрати прогрес з іконки
+      report(state) // 'completed' | 'cancelled' | 'interrupted'
+      if (state === 'completed') {
+        const n = new Notification({ title: '✅ Шпалери завантажено', body: job.name })
+        n.on('click', () =&gt; shell.showItemInFolder(path))
+        n.show()
+      }
+    })
+    report('progressing')
+  })
+
+  ipcMain.handle('download:start', (_e, photo) =&gt; {
+    const id = String(photo.id) + '-' + Date.now()
+    const name = `${safeName(photo.author)}-${photo.id}.jpg`
+    waiting.set(photo.full, { id, name })
+    win.webContents.downloadURL(photo.full)
+    return { id, name }
+  })
+  ipcMain.handle('download:pause', (_e, id) =&gt; items.get(id)?.pause())
+  ipcMain.handle('download:resume', (_e, id) =&gt; {
+    const item = items.get(id)
+    if (item &amp;&amp; item.canResume()) item.resume()
+  })
+  ipcMain.handle('download:cancel', (_e, id) =&gt; items.get(id)?.cancel())
+  ipcMain.handle('download:show', (_e, path) =&gt; shell.showItemInFolder(path))
+  ipcMain.handle('download:folder', () =&gt; shell.openPath(DOWNLOAD_DIR()))
+}</pre></div></div></div></div>

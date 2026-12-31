@@ -1,0 +1,1427 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Шпалери дня — Electron, урок 8 | Creator IT Academy</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-black: #0a0a0c; --bg-card: #141519; --bg-card-alt: #1b1d24;
+      --creator-orange: #f59e0b; --creator-orange-deep: #ea580c;
+      --ua-blue: #0057b7; --ua-yellow: #ffd700;
+      --text-white: #fff; --text-muted: #d1d5db; --text-dim: #9ca3af;
+      --accent-green: #10b981; --accent-cyan: #06b6d4; --accent-red: #ef4444; --accent-violet: #a78bfa;
+      --react: #9feaf9;
+      --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --fs-body: clamp(14px, 1.15vw, 17px);
+      --fs-card-title: clamp(15px, 1.35vw, 20px);
+      --fs-code: clamp(12px, 1vw, 15px);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { background: #050507; }
+    body {
+      font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      color: var(--text-white); min-height: 100vh;
+      background-color: var(--bg-black);
+      border-top: 14px solid var(--creator-orange); border-left: 14px solid var(--creator-orange);
+      background-image:
+        radial-gradient(circle at 80% 20%, rgba(97,218,251,.07), transparent 45%),
+        radial-gradient(rgba(245,158,11,.14) 1px, transparent 1.5px),
+        linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
+      background-size: auto, 60px 60px, 60px 60px, 60px 60px;
+      background-position: 0 0, 30px 30px, 0 0, 0 0;
+      background-attachment: fixed;
+    }
+    button { font-family: inherit; }
+    a { color: var(--react); }
+
+    /* ---------- TOP BAR ---------- */
+    .topbar {
+      position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+      padding: 10px clamp(14px, 3vw, 40px); background: rgba(10,10,12,.92); backdrop-filter: blur(8px);
+      border-bottom: 1px solid rgba(255,255,255,.08);
+    }
+    .topbar .mini-logo { width: 128px; height: auto; flex-shrink: 0; cursor: pointer; }
+    .tb-lesson { font-size: 13px; font-weight: 800; color: var(--text-dim); letter-spacing: .06em; text-transform: uppercase; }
+    .tb-lesson b { color: var(--creator-orange); }
+    .tb-progress { flex: 1; min-width: 120px; height: 8px; border-radius: 6px; background: rgba(255,255,255,.08); overflow: hidden; }
+    .tb-progress i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #fbbf24, #f97316); transition: width .5s; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 7px; background: rgba(255,255,255,.05);
+      border: 1px solid rgba(245,158,11,.35); padding: 6px 13px; border-radius: 999px;
+      font-size: 13px; font-weight: 700; color: #f3f4f6; white-space: nowrap;
+    }
+    .pill.score { border-color: var(--creator-orange); color: #fbbf24; font-family: var(--mono); }
+    .pill.btn { cursor: pointer; }
+    .pill.btn:hover { border-color: var(--creator-orange); }
+    .pill.net { border-color: rgba(16,185,129,.45); color: #6ee7b7; font-size: 12px; }
+    .pill.net i { font-style: normal; }
+    .pill.net.off { border-color: rgba(239,68,68,.6); color: #fca5a5; }
+
+    main { padding: clamp(16px, 3vh, 34px) clamp(14px, 3vw, 40px) 60px; max-width: 1500px; margin: 0 auto; }
+    .screen { animation: slideIn .35s ease; }
+    @keyframes slideIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+    /* ---------- TITLE / START ---------- */
+    .title-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: clamp(20px, 3vw, 40px); align-items: center; min-height: calc(100vh - 140px); }
+    .eyebrow { color: var(--creator-orange); font-size: clamp(11.5px, 1vw, 14px); font-weight: 700; letter-spacing: .14em; text-transform: uppercase; margin: 18px 0 14px; }
+    .hero-title { font-size: clamp(34px, 4.4vw, 64px); font-weight: 900; line-height: 1.06; letter-spacing: -.02em; margin-bottom: 16px; }
+    .orange-slash { color: var(--creator-orange); font-weight: 900; margin-right: 6px; display: inline-block; transform: skewX(-6deg); }
+    .highlight-gold { background: linear-gradient(90deg, #fbbf24 0%, #f97316 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+    .highlight-react { background: linear-gradient(90deg, #61dafb 0%, #06b6d4 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+    .hero-subtitle { font-size: clamp(14px, 1.25vw, 19px); color: var(--text-muted); line-height: 1.5; max-width: 640px; margin-bottom: 20px; }
+    .meta-badges { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 26px; }
+    .title-artwork img { width: 100%; max-width: 440px; display: block; margin: 0 auto; border-radius: 18px; filter: drop-shadow(0 20px 40px rgba(0,0,0,.65)); }
+    .join { background: var(--bg-card); border: 1.5px solid rgba(245,158,11,.35); border-radius: 22px; padding: 20px 22px; max-width: 620px; display: flex; flex-direction: column; gap: 14px; }
+    .join label.lbl { font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--creator-orange); }
+    .inp {
+      width: 100%; font: 600 17px Montserrat, sans-serif; color: #fff; background: #0d0f14;
+      border: 1.5px solid rgba(255,255,255,.16); border-radius: 12px; padding: 12px 14px; outline: none;
+    }
+    .inp:focus { border-color: var(--creator-orange); box-shadow: 0 0 0 3px rgba(245,158,11,.18); }
+    .groups { display: flex; flex-wrap: wrap; gap: 8px; }
+    .groups button { font-weight: 800; font-size: 14px; padding: 9px 16px; border-radius: 10px; cursor: pointer; color: #e5e7eb; background: #1b1d24; border: 1.5px solid rgba(255,255,255,.16); }
+    .groups button.on { background: var(--creator-orange); color: #000; border-color: var(--creator-orange); }
+    .form-msg { color: #fca5a5; font-size: 14px; font-weight: 600; min-height: 1em; }
+
+    /* ---------- BUTTONS ---------- */
+    .nav-btn {
+      background: #1b1d24; color: #fff; border: 1px solid rgba(255,255,255,.16);
+      padding: 11px 18px; border-radius: 11px; font-size: 14.5px; font-weight: 800;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: all .2s; white-space: nowrap; text-decoration: none;
+    }
+    .nav-btn:hover:not(:disabled) { background: var(--creator-orange); color: #000; border-color: var(--creator-orange); }
+    .nav-btn:disabled { opacity: .35; cursor: not-allowed; }
+    .nav-btn.primary { background: var(--creator-orange); color: #000; border-color: var(--creator-orange); }
+    .nav-btn.primary:hover:not(:disabled) { background: #fbbf24; }
+    .nav-btn.ghost { background: transparent; }
+    .nav-btn.big { font-size: 16px; padding: 14px 24px; }
+    .linkish { background: none; border: 0; color: var(--text-dim); font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+
+    /* ---------- HEADER ---------- */
+    .slide-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 18px; margin-bottom: 18px; flex-wrap: wrap; }
+    .tag-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+    .slide-step-tag {
+      display: inline-flex; align-items: center; gap: 8px; background: rgba(245,158,11,.14);
+      border: 1px solid var(--creator-orange); color: var(--creator-orange);
+      font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; padding: 4px 12px; border-radius: 8px;
+    }
+    .slide-step-tag.solo { background: rgba(16,185,129,.14); border-color: var(--accent-green); color: #34d399; }
+    .slide-step-tag.together { background: rgba(6,182,212,.12); border-color: var(--accent-cyan); color: #67e8f9; }
+    .slide-step-tag.game { background: rgba(167,139,250,.12); border-color: var(--accent-violet); color: #c4b5fd; }
+    .slide-step-tag.pts { background: rgba(251,191,36,.1); border-color: #fbbf24; color: #fde68a; font-family: var(--mono); letter-spacing: .04em; }
+    .slide-title { font-size: clamp(24px, 2.6vw, 40px); font-weight: 900; line-height: 1.15; }
+
+    /* ---------- LAYOUT ---------- */
+    .body { display: grid; gap: clamp(12px, 1.6vw, 22px); margin-bottom: 18px; }
+    .cols-2 { grid-template-columns: 1fr 1fr; }
+    .cols-3 { grid-template-columns: repeat(3, 1fr); }
+    .stack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+    .stage { background: linear-gradient(145deg, #13151c 0%, #0d0f14 100%); border: 1.5px solid rgba(245,158,11,.28); border-radius: 24px; padding: 18px; }
+    .card { background: var(--bg-card); border: 1px solid rgba(255,255,255,.1); border-radius: 18px; padding: 14px 18px; transition: border-color .25s; min-width: 0; }
+    .card:hover { border-color: rgba(245,158,11,.6); }
+    .card-kicker { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: var(--creator-orange); margin-bottom: 6px; }
+    .card-title { font-size: var(--fs-card-title); font-weight: 800; margin-bottom: 5px; line-height: 1.25; }
+    .card-desc, .txt { font-size: var(--fs-body); color: var(--text-muted); line-height: 1.55; }
+    .txt strong, .card-desc strong { color: #fff; }
+    code { font-family: var(--mono); font-size: .9em; background: rgba(97,218,251,.1); color: #a5f3fc; padding: 1px 6px; border-radius: 6px; }
+    ul.clean { list-style: none; display: flex; flex-direction: column; gap: 9px; }
+    ul.clean li { padding-left: 22px; position: relative; font-size: var(--fs-body); color: var(--text-muted); line-height: 1.5; }
+    ul.clean li::before { content: '/'; position: absolute; left: 4px; color: var(--creator-orange); font-weight: 900; }
+    ul.clean li strong { color: #fff; }
+    .shot { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid rgba(255,255,255,.14); cursor: zoom-in; }
+    .shot-cap { font-size: 12.5px; color: var(--text-dim); font-weight: 600; margin-top: 6px; }
+    .svg-wrap svg { width: 100%; height: auto; display: block; }
+
+    /* ---------- CODE ---------- */
+    .code-win { background: #0b0d12; border: 1px solid rgba(255,255,255,.12); border-radius: 14px; overflow: hidden; min-width: 0; }
+    .code-bar { display: flex; align-items: center; gap: 7px; padding: 8px 12px; background: #15171e; border-bottom: 1px solid rgba(255,255,255,.08); }
+    .code-bar i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .code-bar i:nth-child(1) { background: #ef4444; } .code-bar i:nth-child(2) { background: #f59e0b; } .code-bar i:nth-child(3) { background: #10b981; }
+    .code-bar span { margin-left: 8px; font-family: var(--mono); font-size: 12px; color: var(--text-dim); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .copy-btn { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.15); color: var(--text-muted); font-size: 11.5px; font-weight: 700; padding: 3px 10px; border-radius: 7px; cursor: pointer; }
+    .copy-btn:hover { background: var(--creator-orange); color: #000; border-color: var(--creator-orange); }
+    pre.code { font-family: var(--mono); font-size: var(--fs-code); line-height: 1.6; color: #e5e7eb; padding: 12px 16px; overflow: auto; white-space: pre; }
+    pre.code.term { color: #d1fae5; }
+    .tok-k { color: #f472b6; } .tok-s { color: #a3e635; } .tok-c { color: #6b7280; font-style: italic; }
+    .tok-t { color: #61dafb; } .tok-n { color: #fbbf24; } .tok-f { color: #fdba74; }
+
+    /* ---------- STEPS / HINTS ---------- */
+    .steps { display: flex; flex-direction: column; gap: 9px; counter-reset: st; }
+    .step {
+      display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: start; cursor: pointer;
+      background: var(--bg-card); border: 1px solid rgba(255,255,255,.08); border-radius: 14px; padding: 10px 14px;
+      font-size: var(--fs-body); color: var(--text-muted); line-height: 1.5; transition: border-color .2s, opacity .2s;
+    }
+    .step::before {
+      counter-increment: st; content: counter(st); width: 30px; height: 30px; border-radius: 9px;
+      background: rgba(16,185,129,.15); border: 1px solid rgba(16,185,129,.6); color: #34d399;
+      display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 14px;
+    }
+    .step strong { color: #fff; }
+    .step.done { opacity: .55; border-color: rgba(16,185,129,.5); }
+    .step.done::before { content: '✓'; background: var(--accent-green); color: #000; }
+    .hint {
+      border: 1px dashed rgba(245,158,11,.5); border-radius: 12px; padding: 10px 14px; cursor: pointer; position: relative;
+      font-size: var(--fs-body); color: var(--text-muted); line-height: 1.5; background: rgba(245,158,11,.05);
+    }
+    .hint .h-label { font-weight: 800; color: var(--creator-orange); font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; margin-right: 8px; }
+    .hint .h-body { filter: blur(6px); user-select: none; transition: filter .3s; }
+    .hint.open .h-body { filter: none; user-select: text; }
+    .hint:not(.open)::after { content: 'натисни, щоб відкрити'; position: absolute; right: 14px; top: -9px; background: var(--bg-black); padding: 0 6px; font-size: 11px; color: var(--text-dim); font-weight: 700; }
+    .checkpoint { background: rgba(16,185,129,.08); border: 1px solid rgba(16,185,129,.45); border-radius: 14px; padding: 11px 15px; font-size: var(--fs-body); line-height: 1.5; color: #d1fae5; font-weight: 600; }
+    .checkpoint b { color: #34d399; }
+    .speech-box { background: rgba(245,158,11,.1); border-left: 5px solid var(--creator-orange); border-radius: 14px; padding: 12px 16px; }
+    .speech-box .txt strong { color: var(--creator-orange); }
+
+    /* ---------- MAP ---------- */
+    .map-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .lv-card {
+      position: relative; overflow: hidden; text-align: left; color: #fff; cursor: pointer;
+      background: var(--bg-card); border: 1px solid rgba(255,255,255,.1); border-radius: 18px; padding: 18px 18px 16px;
+      display: flex; flex-direction: column; gap: 8px; transition: transform .2s, border-color .2s;
+    }
+    .lv-card::before { content: ''; position: absolute; left: 0; top: 0; right: 0; height: 4px; background: var(--accent-green); }
+    .lv-card.quiz::before { background: var(--accent-violet); }
+    .lv-card:hover:not(.locked) { transform: translateY(-2px); border-color: var(--creator-orange); }
+    .lv-card.locked { opacity: .45; cursor: not-allowed; }
+    .lv-card.here { border-color: var(--creator-orange); box-shadow: 0 0 0 2px rgba(245,158,11,.35); }
+    .lv-num { font-family: var(--mono); font-size: 13px; font-weight: 700; color: #34d399; }
+    .lv-card.quiz .lv-num { color: #c4b5fd; }
+    .lv-title { font-size: var(--fs-card-title); font-weight: 800; line-height: 1.25; }
+    .lv-kind { font-size: 13px; color: var(--text-dim); font-weight: 600; }
+    .lv-state { margin-top: auto; display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; padding: 5px 11px; border-radius: 9px; background: rgba(255,255,255,.06); color: var(--text-muted); }
+    .st-pending { background: rgba(251,191,36,.12); color: #fde68a; }
+    .st-ok { background: rgba(16,185,129,.16); color: #6ee7b7; }
+    .st-ret { background: rgba(239,68,68,.15); color: #fca5a5; }
+    .st-go { background: var(--creator-orange); color: #000; }
+    .lv-comment { font-size: 13px; color: #fecaca; line-height: 1.4; }
+
+    /* ---------- TASK ---------- */
+    .task { margin-top: 26px; border: 1.5px solid rgba(245,158,11,.45); border-radius: 24px; padding: clamp(16px, 2vw, 24px); background: linear-gradient(145deg, rgba(245,158,11,.07), rgba(13,15,20,.6)); }
+    .task.quiz { border-color: rgba(167,139,250,.5); background: linear-gradient(145deg, rgba(167,139,250,.07), rgba(13,15,20,.6)); }
+    .task h3 { font-size: clamp(19px, 1.8vw, 26px); font-weight: 900; margin-bottom: 6px; }
+    .task .sub { color: var(--text-muted); font-size: var(--fs-body); line-height: 1.5; margin-bottom: 14px; }
+    .shoot { display: flex; flex-direction: column; gap: 7px; margin-bottom: 14px; }
+    .shoot li { list-style: none; padding-left: 26px; position: relative; font-size: var(--fs-body); color: var(--text-muted); line-height: 1.5; }
+    .shoot li::before { content: '📸'; position: absolute; left: 0; }
+    .shoot li strong { color: #fff; }
+    .drop {
+      border: 2px dashed rgba(245,158,11,.55); border-radius: 18px; padding: 22px; text-align: center; cursor: pointer;
+      background: rgba(245,158,11,.04); transition: background .2s, border-color .2s;
+    }
+    .drop.over { background: rgba(245,158,11,.14); border-color: #fbbf24; }
+    .drop .big { font-size: 34px; }
+    .drop .t1 { font-weight: 800; font-size: 16px; margin: 6px 0 4px; }
+    .drop .t2 { color: var(--text-dim); font-size: 13.5px; line-height: 1.5; }
+    .kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 6px; border: 1px solid rgba(255,255,255,.25); border-bottom-width: 3px; background: #1f2128; color: #fff; font-family: var(--mono); font-size: 11.5px; font-weight: 700; }
+    .thumbs { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    .thumb { position: relative; width: 150px; height: 104px; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,.18); background: #000; }
+    .thumb img { width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; }
+    .thumb button { position: absolute; top: 5px; right: 5px; width: 26px; height: 26px; border-radius: 8px; border: 0; background: rgba(0,0,0,.75); color: #fff; cursor: pointer; font-weight: 900; }
+    .thumb .tm { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.7); font-size: 11px; padding: 3px 7px; color: #d1d5db; font-weight: 600; }
+    textarea.inp { font-size: 15px; resize: vertical; min-height: 64px; margin-top: 14px; }
+    .task-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+    .status-box { border-radius: 16px; padding: 14px 16px; margin-bottom: 14px; font-size: var(--fs-body); line-height: 1.5; font-weight: 600; }
+    .status-box.pending { background: rgba(251,191,36,.1); border: 1px solid rgba(251,191,36,.5); color: #fde68a; }
+    .status-box.ok { background: rgba(16,185,129,.1); border: 1px solid rgba(16,185,129,.5); color: #d1fae5; }
+    .status-box.ret { background: rgba(239,68,68,.1); border: 1px solid rgba(239,68,68,.55); color: #fecaca; }
+    .status-box b { color: #fff; }
+
+    /* quiz */
+    .quiz-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+    .quiz-q { background: var(--bg-card); border: 1px solid rgba(255,255,255,.1); border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 9px; position: relative; }
+    .qq-n { position: absolute; right: 14px; top: 10px; font-family: var(--mono); font-weight: 900; color: rgba(167,139,250,.5); font-size: 20px; }
+    .qq-t { font-size: var(--fs-card-title); font-weight: 800; line-height: 1.35; padding-right: 26px; }
+    .qq-opts { display: flex; flex-direction: column; gap: 7px; }
+    .qq-opts button { text-align: left; font-size: var(--fs-body); font-weight: 600; color: var(--text-muted); background: #1b1d24; border: 1px solid rgba(255,255,255,.14); border-radius: 10px; padding: 9px 12px; cursor: pointer; transition: all .2s; line-height: 1.4; }
+    .qq-opts button:hover { border-color: var(--accent-violet); color: #fff; }
+    .qq-opts button.ok { background: rgba(16,185,129,.2); border-color: var(--accent-green); color: #d1fae5; }
+    .qq-opts button.bad { background: rgba(239,68,68,.16); border-color: var(--accent-red); color: #fecaca; text-decoration: line-through; }
+    .qq-ex { display: none; font-size: 14px; color: #c4b5fd; line-height: 1.45; }
+    .quiz-q.done .qq-ex { display: block; }
+    .quiz-q.done { border-color: rgba(167,139,250,.5); }
+    .quiz-score { font-family: var(--mono); font-size: 14px; color: #c4b5fd; background: rgba(167,139,250,.12); border: 1px solid rgba(167,139,250,.5); padding: 3px 12px; border-radius: 10px; margin-left: 10px; vertical-align: middle; }
+
+    .bottom-nav { display: flex; justify-content: space-between; gap: 10px; margin-top: 26px; flex-wrap: wrap; }
+
+    /* final */
+    .big-score { font-size: clamp(56px, 7vw, 96px); font-weight: 900; line-height: 1; font-family: var(--mono); }
+    .res-row { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.06); font-size: var(--fs-body); color: var(--text-muted); }
+    .res-row b { color: #fff; font-family: var(--mono); }
+
+    /* overlays */
+    .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.88); z-index: 60; display: none; align-items: center; justify-content: center; padding: 20px; cursor: zoom-out; }
+    .lightbox.open { display: flex; }
+    .lightbox img { max-width: 100%; max-height: 100%; border-radius: 12px; }
+    .toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(20px); background: #1b1d24; border: 1px solid var(--creator-orange); color: #fff; padding: 11px 20px; border-radius: 12px; font-size: 14.5px; font-weight: 700; opacity: 0; transition: all .25s; z-index: 90; pointer-events: none; max-width: 92vw; text-align: center; }
+    .toast.show { opacity: 1; transform: translateX(-50%); }
+    .spinner { display: inline-block; width: 16px; height: 16px; border: 2.5px solid rgba(0,0,0,.25); border-top-color: #000; border-radius: 50%; animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media (max-width: 900px) {
+      body { border-top-width: 8px; border-left-width: 8px; }
+      .title-grid, .cols-2, .cols-3, .map-grid { grid-template-columns: 1fr; }
+      .title-grid { min-height: 0; }
+      .title-artwork { order: -1; }
+      .title-artwork img { max-width: 300px; }
+      .tb-lesson, .tb-progress { display: none; }
+      .topbar { position: static; gap: 8px; padding: 8px 12px; }
+      .topbar .mini-logo { width: 96px; }
+      .pill { font-size: 12px; padding: 5px 10px; }
+      .pill.net { padding: 5px 8px; }
+      .pill.net span { display: none; }
+    }
+    /* ---------- завантаження, таблиці, код у підказках ---------- */
+    .dl { display: flex; align-items: center; gap: 16px; text-decoration: none; color: #fff; background: linear-gradient(135deg, rgba(245,158,11,.18), rgba(245,158,11,.04)); border: 1.5px solid var(--creator-orange); border-radius: 18px; padding: 16px 20px; transition: transform .2s, background .2s; }
+    .dl:hover { transform: translateY(-2px); background: linear-gradient(135deg, rgba(245,158,11,.28), rgba(245,158,11,.08)); }
+    .dl .ic { width: 52px; height: 52px; flex: none; border-radius: 14px; background: var(--creator-orange); color: #000; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 900; }
+    .dl .t { display: block; font-weight: 800; font-size: var(--fs-card-title); }
+    .dl .d { display: block; color: var(--text-dim); font-size: 13.5px; margin-top: 3px; line-height: 1.45; }
+    .tbl { overflow-x: auto; }
+    .tbl table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .tbl th { text-align: left; font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-dim); padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,.12); }
+    .tbl td { padding: 8px; border-bottom: 1px solid rgba(255,255,255,.06); color: var(--text-muted); vertical-align: top; line-height: 1.45; }
+    .tbl tr:last-child td { border-bottom: 0; }
+    .hint .h-body.block { display: block; margin-top: 8px; }
+    .hint .h-body.block .code-win { margin-top: 8px; }
+    .sub-title { font-size: 15px; font-weight: 800; color: #fff; letter-spacing: .02em; margin-top: 4px; }
+    .card .code-win { margin-top: 10px; }
+
+    /* ---------- React 8: проста теорія ---------- */
+    .big-idea { font-size: clamp(20px, 2.1vw, 32px); font-weight: 800; line-height: 1.3; padding: 18px 24px; border-radius: 20px; margin-bottom: 18px;
+      background: linear-gradient(135deg, rgba(245,158,11,.16), rgba(245,158,11,.03)); border: 1.5px solid var(--creator-orange); }
+    .flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 18px; }
+    .flow-step { position: relative; background: var(--bg-card); border: 1px solid rgba(255,255,255,.1); border-radius: 18px; padding: 16px 18px; display: flex; flex-direction: column; gap: 5px; }
+    .flow-step .em { font-size: 34px; line-height: 1.1; }
+    .flow-step .n { font-family: var(--mono); color: var(--creator-orange); font-weight: 800; font-size: 12px; letter-spacing: .08em; }
+    .flow-step .t { font-weight: 800; font-size: var(--fs-card-title); }
+    .flow-step .d { color: var(--text-muted); font-size: var(--fs-body); line-height: 1.45; }
+    .flow-step:not(:last-child)::after { content: '→'; position: absolute; right: -15px; top: 50%; transform: translateY(-50%); color: var(--creator-orange); font-weight: 900; font-size: 22px; z-index: 1; }
+    .hint.sol { border-color: rgba(16,185,129,.55); background: rgba(16,185,129,.05); }
+    .hint.sol .h-label { color: #34d399; }
+    .join .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .join .two > div { display: flex; flex-direction: column; gap: 8px; }
+
+    /* ---------- режим фокусу ---------- */
+    .focus { position: fixed; inset: 0; z-index: 200; display: none; align-items: center; justify-content: center; text-align: center; padding: 24px;
+      background: radial-gradient(circle at 50% 42%, rgba(245,158,11,.20), rgba(5,5,7,.97) 62%); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+    body.focus-lock .focus { display: flex; }
+    body.focus-lock { overflow: hidden; }
+    body.focus-lock #app, body.focus-lock .topbar { filter: blur(12px); pointer-events: none; user-select: none; }
+    .focus-in { max-width: 760px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+    .focus .eye { font-size: clamp(72px, 10vw, 130px); animation: look 3.2s ease-in-out infinite; }
+    @keyframes look { 0%, 100% { transform: translateX(0); } 30% { transform: translateX(-12px); } 60% { transform: translateX(12px); } }
+    .focus h2 { font-size: clamp(30px, 4.2vw, 60px); font-weight: 900; line-height: 1.1; }
+    .focus-topic { font-size: clamp(16px, 1.6vw, 22px); color: var(--text-muted); font-weight: 600; background: rgba(255,255,255,.05); border: 1px solid rgba(245,158,11,.5); border-radius: 999px; padding: 10px 22px; }
+    .focus-topic b { color: #fbbf24; }
+    .focus-msg { font-size: clamp(16px, 1.5vw, 21px); color: #fde68a; font-weight: 700; }
+    .focus-small { color: var(--text-dim); font-size: 14px; font-weight: 600; }
+
+    /* ---------- режим викладача: усі завдання ---------- */
+    .t-layout { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 22px; align-items: start; }
+    .t-nav { position: sticky; top: 74px; display: flex; flex-direction: column; gap: 6px; }
+    .t-nav .t-h { font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--creator-orange); margin: 4px 0 4px 4px; }
+    .t-nav button { display: grid; grid-template-columns: 26px 1fr auto; gap: 8px; align-items: center; text-align: left; color: var(--text-muted); background: var(--bg-card);
+      border: 1px solid rgba(255,255,255,.08); border-radius: 12px; padding: 9px 10px; cursor: pointer; font: 700 13.5px Montserrat, sans-serif; line-height: 1.3; }
+    .t-nav button:hover { border-color: rgba(245,158,11,.6); color: #fff; }
+    .t-nav button.on { background: rgba(245,158,11,.14); border-color: var(--creator-orange); color: #fff; }
+    .t-nav .ic { font-size: 17px; text-align: center; }
+    .t-nav .cnt { font-family: var(--mono); font-size: 11.5px; padding: 2px 7px; border-radius: 999px; background: rgba(16,185,129,.18); color: #6ee7b7; }
+    .t-nav .cnt.q { background: rgba(251,191,36,.18); color: #fde68a; }
+    .t-nav .t-foot { font-size: 12.5px; color: var(--text-dim); font-weight: 600; margin: 8px 4px 0; line-height: 1.5; }
+    .t-focus { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-radius: 16px; margin-bottom: 18px;
+      background: var(--bg-card); border: 1px solid rgba(255,255,255,.1); }
+    .t-focus.on { border-color: var(--creator-orange); background: rgba(245,158,11,.1); box-shadow: 0 0 0 3px rgba(245,158,11,.18); }
+    .t-focus .st { font-weight: 800; font-size: 14.5px; }
+    .t-focus .sub2 { color: var(--text-dim); font-size: 13px; font-weight: 600; }
+    .t-away { color: #fca5a5; }
+    .t-quiz .quiz-q .qq-ex { display: block; }
+    body.t-hide .t-quiz .quiz-q .qq-ex { display: none; }
+    body.t-hide .t-quiz .qq-opts button.ok { background: #1b1d24; border-color: rgba(255,255,255,.14); color: var(--text-muted); }
+    .t-quiz .qq-opts button { cursor: default; }
+    .t-keys { color: var(--text-dim); font-size: 12.5px; font-weight: 600; }
+
+    /* ---------- нотатки для викладача ---------- */
+    .tnote { display: none; }
+    body.teacher .tnote { display: block; margin: 18px 0 6px; border: 1.5px dashed rgba(167,139,250,.7); background: rgba(167,139,250,.08); border-radius: 18px; padding: 14px 18px; font-size: var(--fs-body); color: var(--text-muted); line-height: 1.55; }
+    body.teacher.t-nonotes .tnote { display: none; }
+    .tnote .tn-h { font-weight: 900; color: #c4b5fd; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 8px; }
+    .tnote .tn-k { font-weight: 800; color: #fff; margin: 10px 0 4px; }
+    .tnote p { margin: 4px 0; } .tnote ul { margin: 4px 0 4px 20px; display: flex; flex-direction: column; gap: 4px; }
+    .tnote b, .tnote strong { color: #fff; }
+    /* ---------- вправи ---------- */
+    .flow.noarrow .flow-step::after { display: none; }
+    .sandbox-wrap { border: 1.5px solid rgba(245,158,11,.45); border-radius: 18px; overflow: hidden; background: #fff; }
+    .sandbox { display: block; width: 100%; height: min(720px, 78vh); border: 0; background: #fff; }
+    .lv-card.auto::before { background: var(--accent-cyan); }
+    .lv-card.auto .lv-num { color: #67e8f9; }
+    .task.auto { border-color: rgba(6,182,212,.5); background: linear-gradient(145deg, rgba(6,182,212,.07), rgba(13,15,20,.6)); }
+    .slide-step-tag.drill { background: rgba(6,182,212,.12); border-color: var(--accent-cyan); color: #67e8f9; }
+    .ex-list { display: flex; flex-direction: column; gap: 14px; }
+    .ex { background: var(--bg-card); border: 1px solid rgba(255,255,255,.1); border-radius: 18px; padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; position: relative; }
+    .ex.done { border-color: rgba(16,185,129,.55); }
+    .ex .ex-n { position: absolute; right: 16px; top: 10px; font-family: var(--mono); font-weight: 900; color: rgba(103,232,249,.5); font-size: 20px; }
+    .ex .ex-q { font-size: var(--fs-card-title); font-weight: 800; line-height: 1.35; padding-right: 30px; }
+    .ex-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .ex .inp { font-size: 15px; padding: 9px 12px; max-width: 360px; }
+    .ex select.inp { width: auto; padding: 5px 8px; font: 700 13px var(--mono); border-radius: 8px; display: inline-block; vertical-align: baseline; }
+    .ex select.inp.ok, .ex .inp.ok { border-color: var(--accent-green); background: rgba(16,185,129,.12); }
+    .ex select.inp.bad, .ex .inp.bad { border-color: var(--accent-red); background: rgba(239,68,68,.12); }
+    .ex pre.code.blanks { white-space: pre; line-height: 2; }
+    .ex-msg { font-size: 14px; font-weight: 700; }
+    .ex-msg.ok { color: #6ee7b7; } .ex-msg.bad { color: #fca5a5; }
+    .ex-ex { font-size: 14px; color: #a5f3fc; line-height: 1.45; display: none; }
+    .ex.done .ex-ex { display: block; }
+    .ex-match { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; align-items: center; max-width: 560px; }
+    .ex-match b { font-family: var(--mono); font-size: 16px; color: #fbbf24; }
+    .ex-opts { display: flex; flex-direction: column; gap: 8px; }
+    .ex-opts button { text-align: left; font: 600 var(--fs-body) Montserrat, sans-serif; color: var(--text-muted); background: #1b1d24; border: 1px solid rgba(255,255,255,.14); border-radius: 10px; padding: 9px 12px; cursor: pointer; line-height: 1.4; }
+    .ex-opts button pre { font-family: var(--mono); font-size: var(--fs-code); white-space: pre; margin: 0; color: #e5e7eb; }
+    .ex-opts button:hover { border-color: var(--accent-cyan); color: #fff; }
+    .ex-opts button.ok { background: rgba(16,185,129,.2); border-color: var(--accent-green); color: #d1fae5; }
+    .ex-opts button.bad { background: rgba(239,68,68,.16); border-color: var(--accent-red); color: #fecaca; }
+    .t-answer { font-size: 14px; font-weight: 700; color: #6ee7b7; }
+    /* 🆘 розвʼязок */
+    .sos-offer { margin-top: 22px; display: flex; gap: 18px; align-items: center; justify-content: space-between; flex-wrap: wrap; border: 1.5px dashed rgba(239,68,68,.55); background: rgba(239,68,68,.06); border-radius: 18px; padding: 14px 18px; }
+    .sos-offer > div { flex: 1; min-width: 260px; display: flex; flex-direction: column; gap: 6px; }
+    .sos-btn { border-color: var(--accent-red); color: #fecaca; background: rgba(239,68,68,.12); }
+    .sos-btn:hover:not(:disabled) { background: var(--accent-red) !important; border-color: var(--accent-red) !important; color: #fff !important; }
+    .sos-btn.armed { background: var(--accent-red); color: #fff; }
+    .hint-offer { border-color: rgba(167,139,250,.6); background: rgba(167,139,250,.07); }
+    .hint-btn { border-color: var(--accent-violet); color: #ddd6fe; background: rgba(167,139,250,.14); }
+    .hint-btn:hover:not(:disabled), .hint-btn.armed { background: var(--accent-violet) !important; border-color: var(--accent-violet) !important; color: #111 !important; }
+    .status-box.sos { background: rgba(239,68,68,.1); border: 1px solid rgba(239,68,68,.55); color: #fecaca; }
+    .st-sos { background: rgba(239,68,68,.15); color: #fca5a5; }
+    .sos-wrap { margin-top: 24px; display: flex; flex-direction: column; gap: 14px; border-top: 1px solid rgba(255,255,255,.1); padding-top: 20px; }
+    .sos-wrap h3 { margin: 0; }
+    .sos-content { display: flex; flex-direction: column; gap: 14px; }
+    .sos-content .big-idea { margin-bottom: 0; }
+    .sos-steps { display: flex; flex-direction: column; gap: 14px; counter-reset: none; }
+    .sos-step { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 14px; background: var(--bg-card); border: 1px solid rgba(255,255,255,.1); border-radius: 18px; padding: 14px 18px; }
+    .sos-n { width: 36px; height: 36px; border-radius: 10px; background: rgba(16,185,129,.15); border: 1px solid rgba(16,185,129,.6); color: #34d399; display: flex; align-items: center; justify-content: center; font-weight: 900; }
+    body.t-hide .t-answer { display: none; }
+    body.t-hide .ex .ex-ex { display: none; }
+    body.t-hide .ex-opts button.ok, body.t-hide .ex select.inp.ok { background: #1b1d24; border-color: rgba(255,255,255,.14); color: var(--text-muted); }
+
+    @media (max-width: 900px) {
+      .flow { grid-template-columns: 1fr 1fr; }
+      .flow-step::after { display: none; }
+      .join .two { grid-template-columns: 1fr; }
+      .t-layout { grid-template-columns: 1fr; }
+      .t-nav { position: static; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar" id="topbar" style="display:none">
+    <div class="logo-slot" data-go="map" title="Карта уроку"></div>
+    <div class="tb-lesson">Electron · <b>Урок 8</b></div>
+    <div class="tb-progress" title="Пройдені рівні"><i id="tb-bar"></i></div>
+    <span class="pill score" id="tb-score" title="Бали за урок">⭐ 0 / 100</span>
+    <span class="pill btn" id="tb-who" title="Змінити ім’я">👤 —</span>
+    <span class="pill net" id="tb-net"><i>🟢</i><span>Адмін бачить прогрес</span></span>
+  </header>
+
+  <main id="app"></main>
+
+  <div class="focus" id="focus" aria-live="polite">
+    <div class="focus-in">
+      <div class="eye">👀</div>
+      <h2>Дивись на екран викладача</h2>
+      <div class="focus-topic" id="focus-topic">Викладач пояснює тему</div>
+      <div class="focus-msg" id="focus-msg" hidden></div>
+      <p class="focus-small">Зараз слухаємо. Сторінка відкриється сама, щойно викладач завершить пояснення.</p>
+    </div>
+  </div>
+
+  <div class="lightbox" id="lightbox"><img alt="Фото в повному розмірі"></div>
+  <div class="toast" id="toast"></div>
+  <input type="file" id="file" accept="image/*" multiple hidden>
+
+  <!-- ===================== ВМІСТ РІВНІВ ===================== -->
+
+  <template id="lvl-l1">
+    <div class="body cols-3"><div class="card"><div class="card-kicker">Що робимо сьогодні</div><div class="txt">Програму <strong>«Шпалери дня»</strong>: галерея фото з інтернету, фото дня, робота <strong>без інтернету</strong>, завантаження з прогресом — і кнопка «Встановити як шпалери».</div></div><div class="card"><div class="card-kicker">Нова тема — мережа</div><div class="txt">Досі наші програми жили лише на компʼютері. Сьогодні вони ходять в інтернет: запити, кеш, завантаження файлів.</div></div><div class="card"><div class="card-kicker">Підготуйте</div><ul class="clean"><li><strong>Node.js 20+</strong> (<code>node -v</code>)</li><li><strong>VS Code</strong></li><li>Інтернет — фото беремо з <strong>picsum.photos</strong></li><li>Каркас <code>wallpapers-starter.zip</code> — кнопка нижче</li></ul></div></div>
+    <div class="body " style="grid-template-columns:1fr 1fr"><div class="stack"><a class="dl" href="/files/wallpapers-starter.zip" download><span class="ic">⬇</span><span><span class="t">Завантажити wallpapers-starter.zip</span><span class="d">electron-vite + React. Інтерфейс готовий — пишемо main-процес</span></span></a><div class="steps"><div class="step"><div>Розпакуйте архів і відкрийте папку <code>wallpapers-starter</code> у VS Code.</div></div><div class="step"><div>Термінал (<code>Ctrl + `</code>): <code>npm install</code> (1–3 хвилини), потім <code>npm run dev</code>.</div></div><div class="step"><div>Відкриється вікно «🖼 Шпалери дня» з двома повідомленнями «✏️ Канал … ще не написаний». Так і має бути!</div></div><div class="step"><div>Пройдіться по файлах зі схеми праворуч: ✅ — готово, ✏️ — пишемо на уроці.</div></div></div><img class="shot" src="/img/starter.jpg" alt="Каркас: канали ще не написані"><div class="hint"><span class="h-label">💡 npm install з помилкою</span><span class="h-body">Перевірте <code>node -v</code> (20+) та інтернет. <code>ENOENT package.json</code> — термінал не в тій папці.</span></div></div><div class="stack"><div class="code-win" data-file="Термінал" data-term="1"><pre class="code term">npm install
+npm run dev</pre></div><div class="code-win" data-file="Що в каркасі"><pre class="code">wallpapers-starter/
+├─ src/main/
+│  ├─ index.js        ✅ вікно, меню, підключення модулів
+│  ├─ config.js       ✅ адреса API, таймаут, папки
+│  ├─ photos.js       ✏️ Практики 1–3: галерея, фото дня, офлайн
+│  ├─ cache.js        ✏️ Практика 3: кеш у userData
+│  ├─ downloads.js    ✏️ Практика 4: завантаження з прогресом
+│  └─ wallpaper.js    ✏️ Практика 5 ⭐: встановити як шпалери
+├─ src/preload/index.js   ✅ window.api — усі канали вже описані
+└─ src/renderer/          ✅ React: галерея, фото дня, завантаження</pre></div><div class="speech-box"><div class="txt"><strong>Важливо на весь урок.</strong> Змінили файл у <code>src/main</code> — зупиніть програму (<code>Ctrl+C</code>) і знову <code>npm run dev</code>. Помилки main-процесу і <code>console.log</code> — у <strong>терміналі</strong>, а не в DevTools.</div></div></div></div>
+    <div class="tnote"><div class="tn-h">🎙 Для викладача</div><p>Мета першого рівня — щоб у <b>всіх</b> запустилось вікно до початку теорії. Поки встановлюються пакети, розкажіть, що будемо робити.</p><div class="tn-k">Що показати</div><ul><li>Готову програму (папка <code>solution</code> або архів етапу 5): галерея, офлайн, завантаження з прогресом на іконці в панелі задач, шпалери. «Ось що в нас вийде за урок».</li><li>Що інтерфейс уже написаний: ми — «бекенд» десктопної програми. Учні знають React, сьогодні фокус на main.</li></ul><div class="tn-k">Типові проблеми</div><ul><li>Повільний <code>npm install</code> (Electron ~100 МБ) — запустіть його першим ділом.</li><li>Антивірус блокує Electron на Windows — «Дозволити».</li><li>Хтось відкрив папку на рівень вище — VS Code не бачить <code>package.json</code>.</li></ul></div>
+    <ul class="shoot" data-shoot><li>Скрін вікна «Шпалери дня» з повідомленнями «✏️ Канал … ще не написаний» поруч із VS Code.</li></ul>
+  </template>
+  <template id="lvl-l2">
+    <div class="big-idea">Вікно <span class="highlight-gold">просить</span> — main <span class="highlight-gold">ходить в інтернет</span> — вікно <span class="highlight-gold">показує</span>.</div>
+    <div class="flow"><div class="flow-step"><div class="em">🖱</div><div class="n">КРОК 1</div><div class="t">React</div><div class="d">кнопка або <code>useEffect</code> викликає <code>window.api.photos(1)</code></div></div><div class="flow-step"><div class="em">🌉</div><div class="n">КРОК 2</div><div class="t">preload</div><div class="d"><code>ipcRenderer.invoke('photos:list', 1)</code> — запит у main</div></div><div class="flow-step"><div class="em">🌐</div><div class="n">КРОК 3</div><div class="t">main</div><div class="d"><code>net.fetch</code> до API → JSON → обробили</div></div><div class="flow-step"><div class="em">🖼</div><div class="n">КРОК 4</div><div class="t">Назад у вікно</div><div class="d">відповідь <code>invoke</code> приходить у React — малюємо сітку</div></div></div>
+    <div class="body cols-3"><div class="card"><div class="card-kicker">Чому запит у main, а не у вікні?</div><ul class="clean"><li><strong>Немає CORS</strong> — main не браузер, сервери не забороняють йому запити</li><li><strong>Ключі API сховані</strong> — код вікна видно в DevTools, main — ні</li><li><strong>Є доступ до диска</strong> — можна одразу зберегти кеш</li><li><strong>Один запит — для всіх вікон</strong></li></ul></div><div class="card"><div class="card-kicker">net.fetch — той самий fetch</div><div class="txt">Пишемо так само, як <code>fetch</code> у браузері. Різниця: запит іде через мережу Chromium — з <strong>проксі і сертифікатами системи</strong>, як у Chrome. Тому в школі чи офісі з проксі він працює, а звичайний <code>fetch</code> Node — інколи ні.</div></div><div class="card"><div class="card-kicker">API і JSON</div><div class="txt">API — «адреса, яка відповідає даними». Picsum на <code>/v2/list?page=1&amp;limit=12</code> повертає масив фото у форматі JSON. Ключ не потрібен.</div></div></div>
+    <div class="body cols-2"><div class="stack"><div class="code-win" data-file="Відповідь Picsum — /v2/list"><pre class="code">[
+  {
+    "id": "237",
+    "author": "André Spieker",
+    "width": 3500,
+    "height": 2095,
+    "url": "https://unsplash.com/photos/8wTPqxlnKM4",
+    "download_url": "https://picsum.photos/id/237/3500/2095"
+  }
+]</pre></div><div class="card"><div class="card-kicker">Що з цим робимо</div><ul class="clean"><li><code>thumb</code> — маленька копія 400×250: <code>/id/237/400/250</code></li><li><code>full</code> — оригінал для завантаження: <code>download_url</code></li><li><code>author</code> і <code>url</code> — показуємо автора і посилання на сторінку фото</li></ul></div></div><div class="stack"><div class="code-win" data-file="Запит з перевірками — main"><pre class="code">async function getJSON(url) {
+  const res = await net.fetch(url, { signal: AbortSignal.timeout(8000) })
+  if (!res.ok) throw new Error('Сервер відповів ' + res.status)
+  return res.json()
+}</pre></div><div class="card"><div class="card-kicker">Три правила запиту</div><ul class="clean"><li><code>await res.json()</code> — тіло відповіді читається <strong>окремо</strong>, теж через await</li><li><code>res.ok</code> — 404 і 500 <strong>не кидають помилку</strong> самі, перевіряємо вручну</li><li><code>AbortSignal.timeout(8000)</code> — не чекаємо вічно: через 8 с запит скасовується з помилкою</li></ul></div></div></div>
+    <div class="tnote"><div class="tn-h">🎙 Для викладача</div><p>Головна думка уроку: «вікно — це вітрина, main — кухня». Гість (React) не йде сам на ринок (в інтернет) — він просить офіціанта (IPC), кухня (main) готує, офіціант приносить страву (дані).</p><div class="tn-k">Як розповідати (8–10 хв)</div><ul><li>Почніть з питання: «Ми вже вміємо читати файли через main. А що, як дані — не на диску, а на сервері?»</li><li>Відкрийте в браузері <code>https://picsum.photos/v2/list?limit=3</code> — покажіть сирий JSON. «Це і є API: адреса, що відповідає даними».</li><li>Пройдіть схему з 4 кроків зліва направо, показуючи пальцем на файли каркаса: <code>usePhotos.js</code> → <code>preload/index.js</code> → <code>photos.js</code>.</li><li>Поясніть CORS простими словами: браузер питає сервер «можна цьому сайту твої дані?». Main-процес — не браузер, його ніхто не питає.</li><li>Ключі API: «відкрийте DevTools у будь-якому вікні — весь код renderer видно. Ключ там — це ключ від квартири на килимку».</li></ul><div class="tn-k">Демо в терміналі</div><ul><li>У <code>main</code> напишіть <code>console.log(await getJSON(…))</code> — покажіть, що лог зʼявляється в <strong>терміналі</strong>, а у DevTools вікна — ні.</li><li>Вкладка Network у DevTools <strong>не бачить</strong> запитів main — це нормально і часто дивує.</li></ul><div class="tn-k">Питання до класу</div><ul><li>«Що буде, якщо сервер не відповідає 5 хвилин?» → таймаут.</li><li>«Чому fetch на 404 не кидає помилку?» → для fetch 404 — це теж відповідь; помилка — це коли відповіді немає взагалі.</li></ul><div class="tn-k">Типові помилки учнів</div><ul><li>Забули <code>await</code> перед <code>res.json()</code> — у React приходить <code>{}</code> (Promise не передається через IPC).</li><li>Пишуть <code>fetch</code> у React-компоненті — CSP і CORS, «а в main працює».</li><li>Повертають з handler-а <code>res</code> цілком — «An object could not be cloned». Через IPC — лише прості дані.</li></ul></div>
+  </template>
+  <template id="lvl-l3">
+    <div class="body cols-3"><div class="card"><div class="card-kicker">Задача</div><div class="txt">Галерея: 12 фото з Picsum і кнопка «Показати ще». Інтерфейс готовий — він уже викликає <code>window.api.photos(page)</code>. Пишемо відповідь у main.</div></div><div class="card"><div class="card-kicker">Канал photos:list</div><div class="txt"><code>ipcMain.handle('photos:list', (_e, page) =&gt; listPhotos(page))</code> — те, що поверне функція, отримає React.</div></div><div class="card"><div class="card-kicker">Формат відповіді</div><div class="txt"><code>{ photos: [...], from: 'net' }</code> — масив фото у форматі <code>shape()</code> (він уже готовий) і звідки дані.</div></div></div>
+    <div class="body " style="grid-template-columns:1fr 1.1fr"><div class="stack"><div class="steps"><div class="step"><div>Відкрийте <code>src/main/photos.js</code>.</div></div><div class="step"><div>Напишіть <code>getJSON(url)</code> — <code>net.fetch</code> з таймаутом, <code>res.ok</code>, <code>res.json()</code> (код — на рівні теорії).</div></div><div class="step"><div>Напишіть <code>listPhotos(page)</code>: запит на <code>`${API}/v2/list?page=${page}&amp;limit=${PER_PAGE}`</code> → <code>list.map(shape)</code>.</div></div><div class="step"><div>У <code>setupPhotos()</code> — два канали: <code>photos:list</code> і <code>net:online</code> (поверне <code>net.isOnline()</code>).</div></div><div class="step"><div>Перезапустіть <code>npm run dev</code>. Натисніть «Показати ще» — додаються наступні 12.</div></div></div><div class="checkpoint"><b>✅ Перевірка:</b> у вікні — 12 фото з авторами, «Показати ще» додає нові, у терміналі немає помилок.</div><img class="shot" src="/img/step1.jpg" alt="Галерея з API"></div><div class="stack"><div class="code-win" data-file="src/main/photos.js — каркас"><pre class="code">// ✏️ ПРАКТИКИ 1–3. Фото з інтернету: галерея, фото дня, офлайн-режим.
+import { ipcMain, net } from 'electron'
+import { API, PER_PAGE, TIMEOUT } from './config'
+// ✏️ Практика 3: import { readCache, writeCache } from './cache'
+
+// ✏️ Практика 1: async function getJSON(url) — net.fetch з таймаутом, перевірка res.ok, res.json()
+
+// ✅ ГОТОВО: одне фото з API → обʼєкт, зручний для React
+function shape(p) {
+  return {
+    id: p.id,
+    author: p.author,
+    width: p.width,
+    height: p.height,
+    page: p.url, // сторінка автора на Unsplash
+    thumb: `${API}/id/${p.id}/400/250`,
+    full: p.download_url // оригінал — великий файл для завантаження
+  }
+}
+
+// ✏️ Практика 1: async function listPhotos(page) → { photos, from: 'net' }
+
+// ✏️ Практика 2: async function photoOfDay() → { ...фото, date, image }
+
+export function setupPhotos() {
+  // ✏️ Практика 1: ipcMain.handle('photos:list', …) і ipcMain.handle('net:online', …)
+  // ✏️ Практика 2: ipcMain.handle('photos:day', …)
+}</pre></div><div class="hint"><span class="h-label">💡 Досі «Канал photos:list ще не написаний»</span><span class="h-body">Не перезапустили <code>npm run dev</code> після зміни main, або в назві каналу помилка — має бути точно <code>'photos:list'</code>, як у <code>preload/index.js</code>.</span></div><div class="hint"><span class="h-label">💡 An object could not be cloned</span><span class="h-body">Ви повертаєте з handler-а сам <code>res</code> або Promise без await. Повертайте звичайний обʼєкт <code>{ photos, from }</code>.</span></div><div class="hint"><span class="h-label">💡 Фото без картинок (порожні квадрати)</span><span class="h-body">Перевірте <code>thumb</code> у <code>shape()</code>, а в DevTools (Ctrl+Shift+I) → Console — помилки CSP: адреса картинок має бути з picsum.photos.</span></div></div></div>
+    <div class="tnote"><div class="tn-h">🎙 Для викладача</div><p>Перша «бойова» практика — вона закладає ланцюжок, який повториться ще 3 рази. Не поспішайте: хай кожен побачить фото.</p><div class="tn-k">На що звернути увагу</div><ul><li>Попросіть додати <code>console.log(list.length)</code> у <code>listPhotos</code> — нехай побачать, що лог у терміналі.</li><li>Покажіть, як <code>usePhotos.js</code> склеює сторінки: <code>[...old, ...res.photos]</code> — це їм знайомо з React.</li><li>Хто швидко впорався — нехай змінить <code>PER_PAGE</code> у <code>config.js</code> на 24 і подивиться результат.</li></ul><div class="tn-k">Якщо в когось «зовсім біда»</div><ul><li>🆘 дає архів <code>wallpapers-step1.zip</code> — це проєкт уже після цієї практики. Учень розпаковує, <code>npm install</code>, і продовжує з рівня 4 разом з усіма. Бали за рівень — 0, ви бачите 🆘 в адмінці.</li></ul></div>
+    <ul class="shoot" data-shoot><li>Скрін вікна з галереєю фото (і, якщо встигли, після «Показати ще»).</li></ul>
+  </template>
+  <template id="lvl-l4">
+    <div class="body cols-3"><div class="card"><div class="card-kicker">Задача</div><div class="txt">Вгорі — велике <strong>фото дня</strong> з автором і кнопкою «Завантажити оригінал». Сьогодні в усіх учнів — однакове, завтра — нове.</div></div><div class="card"><div class="card-kicker">Як вибрати «фото дня»</div><div class="txt">Без випадковості: номер сьогоднішнього дня → сторінка і місце у списку. Однаковий день → однакове фото на кожному компʼютері.</div></div><div class="card"><div class="card-kicker">Канал photos:day</div><div class="txt">Повертає <code>{ ...shape(info), date, image }</code>, де <code>image</code> — велика картинка <code>/id/{id}/1280/720</code>.</div></div></div>
+    <div class="body " style="grid-template-columns:1fr 1.1fr"><div class="stack"><div class="steps"><div class="step"><div>У <code>photos.js</code> напишіть <code>photoOfDay()</code>.</div></div><div class="step"><div><code>today</code> — дата як рядок: <code>new Date().toISOString().slice(0, 10)</code>.</div></div><div class="step"><div>Порахуйте <code>n</code> — номер дня (код праворуч), завантажте сторінку <code>(n % 10) + 1</code> по 30 фото і візьміть <code>list[n % list.length]</code>.</div></div><div class="step"><div>Поверніть <code>{ ...shape(info), date: today, image: `${API}/id/${info.id}/1280/720` }</code>.</div></div><div class="step"><div>Додайте канал <code>photos:day</code> і перезапустіть.</div></div></div><div class="checkpoint"><b>✅ Перевірка:</b> вгорі — велике фото з датою і автором; на компʼютері сусіда — те саме фото.</div><img class="shot" src="/img/step2.jpg" alt="Фото дня"></div><div class="stack"><div class="code-win" data-file="Номер дня → сторінка і місце"><pre class="code">const n = Math.floor(Date.now() / 86400000) // днів з 1 січня 1970
+// 20 454 → сторінка (20454 % 10) + 1 = 5
+//          місце     20454 % 30      = 24</pre></div><div class="card"><div class="card-kicker">Чому остача від ділення %</div><div class="txt"><code>%</code> — «по колу», як години на циферблаті: 14 % 12 = 2. Скільки б днів не минуло, сторінка завжди від 1 до 10, а місце — від 0 до 29.</div></div><div class="hint"><span class="h-label">💡 Фото дня не змінюється завтра?</span><span class="h-body">Так і задумано: змінюється раз на добу. Для перевірки тимчасово додайте до <code>n</code> одиницю: <code>+ 1</code> — це «завтра».</span></div><div class="hint"><span class="h-label">💡 undefined замість автора</span><span class="h-body">Ви повернули <code>info</code> без <code>shape()</code> або забули <code>...</code> перед <code>shape(info)</code>.</span></div></div></div>
+    <div class="tnote"><div class="tn-h">🎙 Для викладача</div><p>Коротка практика на закріплення запиту. Головне тут — ідея детермінованого вибору.</p><div class="tn-k">Як пояснити</div><ul><li>«Як зробити, щоб у всіх на планеті сьогодні було однакове фото без сервера, який це памʼятає?» → вибір залежить лише від дати.</li><li>Покажіть на дошці <code>%</code> на годиннику: 13 годин = 1 година дня.</li></ul><div class="tn-k">Розширення для сильних</div><ul><li>Показати «фото вчора / завтра» — кнопки, що змінюють <code>n</code> на ±1 (через параметр каналу).</li></ul></div>
+    <ul class="shoot" data-shoot><li>Скрін вікна з фото дня вгорі.</li></ul>
+  </template>
+  <template id="lvl-l5">
+    <div class="big-idea">Немає інтернету — показуємо <span class="highlight-gold">останнє збережене</span>, а не порожній екран.</div>
+    <div class="flow"><div class="flow-step"><div class="em">📶</div><div class="n">КРОК 1</div><div class="t">Є мережа?</div><div class="d"><code>net.isOnline()</code> — підказка від системи</div></div><div class="flow-step"><div class="em">🌐</div><div class="n">КРОК 2</div><div class="t">Так</div><div class="d">запит → <strong>зберегти в кеш</strong> → показати</div></div><div class="flow-step"><div class="em">💾</div><div class="n">КРОК 3</div><div class="t">Ні або помилка</div><div class="d">читаємо кеш і пишемо «показано збережене»</div></div><div class="flow-step"><div class="em">🙈</div><div class="n">КРОК 4</div><div class="t">Кешу немає</div><div class="d">зрозуміле повідомлення замість білого екрана</div></div></div>
+    <div class="body cols-3"><div class="card"><div class="card-kicker">net.isOnline() — не гарантія</div><div class="txt">Вона каже лише, чи є підключення до мережі. Wi-Fi може бути, а інтернету — ні, або лежить сам сервер. Тому <strong>ще й try/catch</strong>: помилка запиту → кеш.</div></div><div class="card"><div class="card-kicker">Де лежить кеш</div><div class="txt"><code>app.getPath('userData')</code> + <code>/cache</code>:</div><ul class="clean"><li>Windows: <code>%APPDATA%\wallpapers-of-the-day\cache</code></li><li>macOS: <code>~/Library/Application Support/…</code></li><li>Linux: <code>~/.config/wallpapers-of-the-day/cache</code></li></ul></div><div class="card"><div class="card-kicker">Що зберігаємо</div><div class="txt">JSON-файл <code>{ savedAt, data }</code>: самі дані і <strong>коли</strong> їх зберегли — щоб написати «показано збережене 15 січня, 10:30».</div></div></div>
+    <div class="body cols-2"><div class="stack"><div class="code-win" data-file="Мережа спершу, кеш — запасний план"><pre class="code">async function listPhotos(page) {
+  if (net.isOnline()) {
+    try {
+      const photos = …з мережі…
+      writeCache('photos-' + page, photos)   // 1. зберегли
+      return { photos, from: 'net' }
+    } catch (err) { /* мережа підвела */ }
+  }
+  const cached = readCache('photos-' + page) // 2. немає мережі — кеш
+  if (cached) return { photos: cached.data, from: 'cache', savedAt: cached.savedAt }
+  return { photos: [], error: 'Немає інтернету…' } // 3. і кешу немає
+}</pre></div></div><div class="stack"><div class="card"><div class="card-kicker">Проблема: картинки</div><div class="txt">Список збережено, але <code>thumb</code> — це <strong>посилання</strong>. Офлайн посилання не відкриється — сітка буде з порожніх квадратів.</div></div><div class="card"><div class="card-kicker">Рішення: data URL</div><div class="txt">Завантажуємо мініатюру в main і перетворюємо на рядок <code>data:image/jpeg;base64,…</code> — картинка <strong>всередині</strong> JSON. Мініатюра 400×250 — це ~20 КБ, 12 штук — дрібниця.</div></div><div class="code-win" data-file="Картинка → data URL"><pre class="code">const res = await net.fetch(url)
+const buf = Buffer.from(await res.arrayBuffer())
+const dataUrl = 'data:image/jpeg;base64,' + buf.toString('base64')
+// "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ…" — картинка в рядку</pre></div><div class="card"><div class="card-kicker">Дві стратегії</div><ul class="clean"><li><strong>Мережа спершу</strong> — галерея: хочемо свіже, кеш — запасний</li><li><strong>Кеш спершу</strong> — фото дня: якщо сьогоднішнє вже збережене, в інтернет не йдемо зовсім</li></ul></div></div></div>
+    <div class="tnote"><div class="tn-h">🎙 Для викладача</div><p>Найважливіша «інженерна» тема уроку: програма має поводитись гідно, коли щось пішло не так. Користувач не повинен бачити білий екран.</p><div class="tn-k">Як розповідати (8–10 хв)</div><ul><li>Запитайте: «Що показує Instagram у метро без звʼязку?» — старі пости, а не порожнечу. Це і є кеш.</li><li>Пройдіть 4 кроки схеми. Наголосіть: <code>net.isOnline()</code> = «є кабель/Wi-Fi», а не «сервер працює».</li><li>Покажіть папку <code>userData</code> на своєму компʼютері (з консолі main: <code>console.log(app.getPath('userData'))</code>).</li><li>Поясніть data URL: «картинку можна записати текстом — так само, як число можна записати словами». Відкрийте будь-який data URL у браузері — він показує картинку.</li><li>Base64 збільшує розмір на третину — для мініатюр це ок, для оригіналів 5000 px — ні (тому оригінали ми <em>завантажуємо файлом</em> — це наступна тема).</li></ul><div class="tn-k">Як перевіряти офлайн</div><ul><li><b>Вимкнути Wi-Fi</b> або витягнути кабель — найчесніше.</li><li>DevTools → Network → Offline <b>не працює</b>: він «вимикає» лише вікно, а запити йдуть з main. Хороший момент, щоб ще раз пояснити різницю процесів.</li><li>Без вимкнення Wi-Fi: тимчасово зіпсувати <code>API</code> у <code>config.js</code> (додати літеру) — запит впаде, і спрацює кеш.</li></ul><div class="tn-k">Типові помилки</div><ul><li>Зберегли кеш, але не дочекались <code>Promise.all</code> для мініатюр — у кеші <code>{}</code> замість картинок.</li><li>Немає <code>mkdirSync(..., { recursive: true })</code> — при першому запуску папки ще нема.</li></ul></div>
+  </template>
+  <template id="lvl-l6">
+    <div class="body cols-3"><div class="card"><div class="card-kicker">Задача</div><div class="txt">Без інтернету програма показує <strong>останню збережену галерею і фото дня</strong> з плашкою «📴 Немає інтернету — показано збережене…». Плашку React уже вміє — треба повернути <code>from: 'cache'</code>.</div></div><div class="card"><div class="card-kicker">cache.js</div><div class="txt">Дві функції: <code>writeCache(name, data)</code> і <code>readCache(name)</code>. Файли — у <code>userData/cache</code>.</div></div><div class="card"><div class="card-kicker">photos.js</div><div class="txt">Мініатюри → data URL, у <code>listPhotos</code> і <code>photoOfDay</code> — «мережа, кеш, повідомлення».</div></div></div>
+    <div class="body " style="grid-template-columns:1fr 1.1fr"><div class="stack"><div class="steps"><div class="step"><div><code>cache.js</code>: <code>writeCache</code> — папка + файл <code>&lt;name&gt;.json</code> з <code>{ savedAt: Date.now(), data }</code>; <code>readCache</code> — прочитати або <code>null</code>.</div></div><div class="step"><div><code>photos.js</code>: розкоментуйте <code>import { readCache, writeCache }</code> і напишіть <code>toDataUrl(url)</code>.</div></div><div class="step"><div><code>listPhotos</code>: мініатюри через <code>Promise.all</code> → data URL, зберегти в кеш, при помилці — читати кеш (схема в теорії).</div></div><div class="step"><div><code>photoOfDay</code>: спершу кеш з сьогоднішньою датою; <code>image</code> — теж data URL; без мережі — вчорашнє з кешу.</div></div><div class="step"><div>Перезапустіть, дочекайтесь фото, <strong>вимкніть Wi-Fi</strong> і перезапустіть ще раз.</div></div></div><div class="checkpoint"><b>✅ Перевірка:</b> без інтернету — та сама галерея і фото дня, плашка «📴 Немає інтернету — показано збережене» з часом. Увімкнули Wi-Fi і натиснули «🔄 Оновити» — свіжі фото.</div><img class="shot" src="/img/offline.jpg" alt="Офлайн-режим: показано збережене"></div><div class="stack"><div class="code-win" data-file="src/main/cache.js — каркас"><pre class="code">// ✏️ ПРАКТИКА 3. Кеш у папці userData: зберегти JSON і прочитати його, коли немає інтернету.
+import { mkdirSync, readFileSync, writeFileSync } from 'fs'
+import { join } from 'path'
+import { CACHE_DIR } from './config'
+
+export function writeCache(name, data) {
+  // ✏️ 1. створіть папку CACHE_DIR() — mkdirSync(…, { recursive: true })
+  // ✏️ 2. запишіть файл &lt;name&gt;.json з обʼєктом { savedAt: Date.now(), data }
+}
+
+export function readCache(name) {
+  // ✏️ 3. прочитайте &lt;name&gt;.json і поверніть JSON.parse(…); немає файлу — return null
+  return null
+}</pre></div><div class="hint"><span class="h-label">💡 Офлайн знову «немає збережених фото»</span><span class="h-body">Кеш записується лише після вдалого запиту. Спершу запустіть з інтернетом, дочекайтесь фото, і лише потім вимикайте Wi-Fi.</span></div><div class="hint"><span class="h-label">💡 Як перевірити без вимкнення Wi-Fi</span><span class="h-body">Тимчасово зіпсуйте <code>API</code> у <code>config.js</code> (наприклад, <code>picsumm.photos</code>), перезапустіть — побачите кеш. Не забудьте повернути!</span></div><div class="hint"><span class="h-label">💡 Де подивитись файли кешу?</span><span class="h-body">Додайте в main <code>console.log(app.getPath('userData'))</code> і відкрийте цю папку → <code>cache</code>. Там <code>photos-1.json</code> і <code>day.json</code>.</span></div></div></div>
+    <div class="tnote"><div class="tn-h">🎙 Для викладача</div><p>Найдовша практика за кодом. Розбийте на дві частини: спершу <code>cache.js</code> і галерея, потім фото дня.</p><div class="tn-k">Контрольні точки</div><ul><li>Через 7–8 хв у всіх має бути файл <code>photos-1.json</code> у <code>userData/cache</code> — попросіть показати.</li><li>Масове вимкнення Wi-Fi у класі ламає всім усе одразу — краще спосіб із «зіпсованим API».</li></ul><div class="tn-k">Обговорення після практики</div><ul><li>«Скільки місця займає кеш?» — відкрийте файл, порахуйте розмір. Що буде через рік, якщо кешувати кожну сторінку? → прибирати старе (ідея для ДЗ).</li></ul></div>
+    <ul class="shoot" data-shoot><li>Скрін вікна з плашкою «📴 Немає інтернету — показано збережене».</li><li>Можна додати скрін папки <code>cache</code> з файлами JSON.</li></ul>
+  </template>
+  <template id="lvl-l7">
+    <div class="big-idea">Electron <span class="highlight-gold">сам качає файл</span> — ми кажемо, <span class="highlight-gold">куди</span>, і показуємо <span class="highlight-gold">прогрес</span>.</div>
+    <div class="flow"><div class="flow-step"><div class="em">▶</div><div class="n">КРОК 1</div><div class="t">Почати</div><div class="d"><code>win.webContents.downloadURL(url)</code></div></div><div class="flow-step"><div class="em">🎯</div><div class="n">КРОК 2</div><div class="t">will-download</div><div class="d">сесія вікна дає <code>DownloadItem</code> — «квиток» завантаження</div></div><div class="flow-step"><div class="em">📊</div><div class="n">КРОК 3</div><div class="t">updated</div><div class="d">скільки отримано з якого розміру → прогрес у вікні і на іконці</div></div><div class="flow-step"><div class="em">✅</div><div class="n">КРОК 4</div><div class="t">done</div><div class="d">готово / скасовано / перервано → сповіщення</div></div></div>
+    <div class="body cols-2"><div class="stack"><div class="code-win" data-file="Скелет менеджера завантажень"><pre class="code">win.webContents.session.on('will-download', (_event, item) =&gt; {
+  item.setSavePath(join(DOWNLOAD_DIR(), 'photo.jpg')) // без діалогу «Зберегти як»
+
+  item.on('updated', () =&gt; {
+    const part = item.getReceivedBytes() / item.getTotalBytes()
+    win.setProgressBar(part)          // 0.42 → смужка на іконці
+  })
+
+  item.once('done', (_e, state) =&gt; {  // completed | cancelled | interrupted
+    win.setProgressBar(-1)            // прибрати смужку
+    new Notification({ title: '✅ Готово' }).show()
+  })
+})
+
+win.webContents.downloadURL(url)      // почати!</pre></div></div><div class="stack"><div class="card"><div class="card-kicker">DownloadItem — що вміє</div><div class="tbl"><table><tbody><tr><td><code>setSavePath(path)</code></td><td>куди зберегти — інакше Electron спитає діалогом</td></tr><tr><td><code>getReceivedBytes()</code></td><td>скільки байтів уже отримано</td></tr><tr><td><code>getTotalBytes()</code></td><td>розмір файлу (0, якщо сервер не сказав)</td></tr><tr><td><code>pause() / resume()</code></td><td>пауза і продовження; <code>canResume()</code> — чи можна</td></tr><tr><td><code>cancel()</code></td><td>скасувати</td></tr><tr><td><code>getURL()</code></td><td>адреса — за нею знаходимо «наше» завантаження</td></tr></tbody></table></div></div><div class="card"><div class="card-kicker">Чому не fetch + writeFile?</div><ul class="clean"><li>Оригінал фото — 5–20 МБ: увесь файл у памʼяті</li><li>Немає паузи, продовження і прогресу «з коробки»</li><li>DownloadItem робить це за нас, як Chrome</li></ul></div><div class="card"><div class="card-kicker">Гарні дрібниці</div><ul class="clean"><li><code>app.getPath('pictures')</code> — папка «Зображення» користувача</li><li><code>win.setProgressBar(0.4)</code> — смужка на іконці в панелі задач / Dock</li><li><code>shell.showItemInFolder(path)</code> — відкрити папку і виділити файл</li></ul></div></div></div>
+    <div class="tnote"><div class="tn-h">🎙 Для викладача</div><p>Тут учні вперше бачать подієву модель «довгої операції»: запустили — і отримуємо події, поки вона йде. Це схоже на <code>onChange</code> з уроку 7 і на <code>setInterval</code>.</p><div class="tn-k">Як розповідати (8–10 хв)</div><ul><li>Порівняйте з доставкою: <code>downloadURL</code> — замовили, <code>will-download</code> — отримали трек-номер (DownloadItem), <code>updated</code> — «посилка в дорозі», <code>done</code> — «доставлено».</li><li>Покажіть завантаження в Chrome (Ctrl+J) — пауза, продовжити, скасувати, «Показати в папці». «Ми зробимо таке саме».</li><li>Поясніть, навіщо дві Map: <code>waiting</code> (url → що ми просили) і <code>items</code> (id → DownloadItem). Подія will-download не знає наш id — тому шукаємо за адресою.</li><li>Покажіть смужку на іконці в панелі задач — дуже подобається учням.</li></ul><div class="tn-k">Питання до класу</div><ul><li>«Чому <code>getTotalBytes()</code> може бути 0?» → сервер не надіслав Content-Length; тоді прогрес у відсотках не порахуєш — показуємо лише МБ.</li><li>«Що буде, якщо закрити програму під час завантаження?» → перерветься (interrupted).</li></ul><div class="tn-k">Типові помилки</div><ul><li>Забули <code>setSavePath</code> — вискакує діалог «Зберегти як».</li><li>Немає папки «Шпалери дня» — <code>mkdirSync(…, { recursive: true })</code>.</li><li>Не прибрали <code>setProgressBar(-1)</code> — смужка «висить» на іконці.</li></ul></div>
+  </template>
+  <template id="lvl-l8">
+    <div class="body cols-3"><div class="card"><div class="card-kicker">Задача</div><div class="txt">Кнопка ⬇ на фото → завантаження оригіналу у <code>Зображення/Шпалери дня</code>. На вкладці «Завантаження» — прогрес, пауза, продовжити, скасувати, «Показати в папці». Наприкінці — сповіщення.</div></div><div class="card"><div class="card-kicker">Що вже готово</div><div class="txt">Вкладка «Завантаження» і хук <code>useDownloads</code> слухають <code>download:update</code> і малюють усе самі. Від main потрібні лише події і канали.</div></div><div class="card"><div class="card-kicker">Бонус Windows/macOS</div><div class="txt">Смужка прогресу на <strong>іконці програми</strong> в панелі задач — <code>win.setProgressBar</code>.</div></div></div>
+    <div class="body " style="grid-template-columns:1fr 1.1fr"><div class="stack"><div class="steps"><div class="step"><div>Відкрийте <code>src/main/downloads.js</code> — Map-и і <code>safeName</code> уже є.</div></div><div class="step"><div><code>will-download</code>: знайдіть job у <code>waiting</code> за <code>item.getURL()</code>, створіть папку, <code>item.setSavePath(…)</code>, <code>items.set(id, item)</code>.</div></div><div class="step"><div><code>updated</code>: <code>send(…)</code> зі станом (<code>paused</code>, якщо <code>item.isPaused()</code>) і <code>win.setProgressBar</code>.</div></div><div class="step"><div><code>done</code>: прибрати з <code>items</code>, <code>setProgressBar(-1)</code>, <code>send</code>, сповіщення з кліком «показати в папці».</div></div><div class="step"><div>Канали з таблиці праворуч. Перезапустіть і завантажте 2–3 фото: поставте одне на паузу, друге скасуйте.</div></div></div><div class="checkpoint"><b>✅ Перевірка:</b> прогрес росте, пауза і продовження працюють, файл зʼявився в папці «Шпалери дня», прийшло сповіщення.</div><img class="shot" src="/img/downloads.jpg" alt="Завантаження в процесі"><img class="shot" src="/img/downloads-done.jpg" alt="Завантаження завершено"></div><div class="stack"><div class="code-win" data-file="src/main/downloads.js — каркас"><pre class="code">// ✏️ ПРАКТИКА 4. Менеджер завантажень: прогрес, пауза, скасування, сповіщення.
+import { ipcMain, Notification, shell } from 'electron'
+import { mkdirSync } from 'fs'
+import { join } from 'path'
+import { DOWNLOAD_DIR } from './config'
+
+const waiting = new Map() // url → { id, name } — що ми попросили завантажити
+const items = new Map() // id → DownloadItem — завантаження, що вже йдуть
+
+// ✅ ГОТОВО: прибрати з назви файлу заборонені символи
+const safeName = (s) =&gt; String(s).replace(/[\\/:*?"&lt;&gt;|]+/g, '').replace(/\s+/g, '-').slice(0, 60)
+
+export function setupDownloads(win) {
+  const send = (data) =&gt; win.webContents.send('download:update', data)
+
+  // ✏️ 1. win.webContents.session.on('will-download', (_event, item) =&gt; { … })
+  //       — знайти job у waiting за item.getURL(), item.setSavePath(…), items.set(id, item)
+  // ✏️ 2. item.on('updated', …) — send({ id, name, path, state, received, total }) і win.setProgressBar(…)
+  // ✏️ 3. item.once('done', …) — прибрати прогрес, send(…), сповіщення Notification
+
+  // ✏️ 4. канали: download:start, download:pause, download:resume, download:cancel, download:show, download:folder
+}</pre></div><div class="card"><div class="card-kicker">Канали</div><div class="tbl"><table><thead><tr><th>Канал</th><th>Що робить</th></tr></thead><tbody><tr><td><code>download:start</code></td><td>отримує фото, кладе в <code>waiting</code>, викликає <code>downloadURL</code>, повертає <code>{ id, name }</code></td></tr><tr><td><code>download:pause / resume / cancel</code></td><td>знаходить <code>item</code> в <code>items</code> за id і викликає метод</td></tr><tr><td><code>download:show</code></td><td><code>shell.showItemInFolder(path)</code></td></tr><tr><td><code>download:folder</code></td><td><code>shell.openPath(DOWNLOAD_DIR())</code></td></tr><tr><td><code>download:update</code></td><td>main → вікно: <code>{ id, name, path, state, received, total }</code></td></tr></tbody></table></div></div><div class="hint"><span class="h-label">💡 Вискакує «Зберегти як»</span><span class="h-body">Не викликали <code>item.setSavePath</code> одразу в <code>will-download</code>.</span></div><div class="hint"><span class="h-label">💡 Прогрес не рухається</span><span class="h-body">Перевірте <code>send</code> у <code>updated</code> і назву каналу <code>download:update</code>. У <code>DevTools</code> вікна → Console не має бути помилок.</span></div><div class="hint"><span class="h-label">💡 Сповіщення не зʼявляється</span><span class="h-body">Windows: у режимі розробки сповіщення інколи приходять від «electron.app.Electron» — це нормально. Перевірте, що сповіщення не вимкнені в системі.</span></div></div></div>
+    <div class="tnote"><div class="tn-h">🎙 Для викладача</div><p>Найцікавіша практика. Дайте учням спершу зробити «просто завантажити файл» (крок 2), а вже потім прогрес — щоб був швидкий успіх.</p><div class="tn-k">Поетапно</div><ul><li>5 хв — файл зʼявився в папці (лише setSavePath).</li><li>5 хв — прогрес у вікні (updated + send).</li><li>5 хв — done, сповіщення, кнопки пауза/скасувати.</li></ul><div class="tn-k">Розширення</div><ul><li>Загальний прогрес усіх завантажень на іконці (сума отриманого / сума розмірів).</li><li>Обмежити 2 одночасні завантаження — черга.</li></ul></div>
+    <ul class="shoot" data-shoot><li>Скрін вкладки «Завантаження» з прогресом або паузою.</li><li>Скрін папки «Шпалери дня» з завантаженими фото.</li></ul>
+  </template>
+  <template id="lvl-l9">
+    <div class="body cols-3"><div class="card"><div class="card-kicker">Задача ⭐</div><div class="txt">Кнопка «🖥 Встановити як шпалери» біля завантаженого фото — і робочий стіл змінюється. Для кожної ОС — своя системна команда.</div></div><div class="card"><div class="card-kicker">child_process</div><div class="txt"><code>execFile(програма, [аргументи])</code> запускає програму системи — PowerShell, osascript чи gsettings — так, ніби ви ввели команду в терміналі.</div></div><div class="card"><div class="card-kicker">process.platform</div><div class="txt"><code>'win32'</code> — Windows, <code>'darwin'</code> — macOS, <code>'linux'</code> — Linux. За ним вибираємо команду.</div></div></div>
+    <div class="body " style="grid-template-columns:1fr 1.1fr"><div class="stack"><div class="steps"><div class="step"><div>Відкрийте <code>src/main/wallpaper.js</code> — <code>run()</code> уже готовий.</div></div><div class="step"><div>У <code>setWallpaper(file)</code> — <code>if / else if / else</code> за <code>process.platform</code> і команда для кожної ОС (праворуч).</div></div><div class="step"><div><code>setupWallpaper()</code>: <code>ipcMain.handle('wallpaper:set', …)</code> з <code>try/catch</code> → <code>{ ok: true }</code> або <code>{ ok: false, error }</code>.</div></div><div class="step"><div>Перезапустіть, завантажте фото і натисніть «🖥 Встановити як шпалери».</div></div></div><div class="checkpoint"><b>✅ Перевірка:</b> робочий стіл змінився, програма показала «🖥 Шпалери встановлено!».</div><div class="hint"><span class="h-label">💡 macOS питає дозвіл</span><span class="h-body">Перший раз система попросить дозволити керувати «System Events» — натисніть «Дозволити».</span></div><div class="hint"><span class="h-label">💡 Linux: не змінюється</span><span class="h-body">Команда працює в GNOME (Ubuntu). В інших оболонках (KDE, XFCE) — свої команди.</span></div></div><div class="stack"><div class="code-win" data-file="Windows — PowerShell"><pre class="code">const ps = `Add-Type -TypeDefinition 'using System.Runtime.InteropServices; public class W { [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int SystemParametersInfo(int a, int b, string c, int d); }'; [W]::SystemParametersInfo(20, 0, '${file.replace(/'/g, "''")}', 3) | Out-Null`
+await run('powershell.exe', ['-NoProfile', '-Command', ps])</pre></div><div class="code-win" data-file="macOS — AppleScript"><pre class="code">await run('osascript', ['-e', `tell application "System Events" to tell every desktop to set picture to POSIX file "${file}"`])</pre></div><div class="code-win" data-file="Linux (GNOME)"><pre class="code">await run('gsettings', ['set', 'org.gnome.desktop.background', 'picture-uri', 'file://' + file])
+await run('gsettings', ['set', 'org.gnome.desktop.background', 'picture-uri-dark', 'file://' + file]).catch(() =&gt; {})</pre></div></div></div>
+    <div class="tnote"><div class="tn-h">🎙 Для викладача</div><p>Бонусна практика для тих, хто встиг. Код команд дано — завдання в тому, щоб зібрати їх і правильно обробити помилки.</p><div class="tn-k">Про що розповісти</div><ul><li>Це вперше, коли програма керує <b>самою системою</b>. Повага до користувача: не міняти шпалери без кнопки.</li><li>Безпека: <code>execFile</code> з масивом аргументів, а не рядок у <code>exec</code> — шлях з пробілами чи лапками не зламає команду і не виконає «зайвого».</li></ul></div>
+    <ul class="shoot" data-shoot><li>Фото або скрін робочого столу з новими шпалерами (можна разом з вікном програми).</li></ul>
+  </template>
+  <template id="lvl-l10">
+    <div class="big-idea">Фінал: 6 питань про весь урок. Без помилок — <span class="highlight-gold">10 балів</span>.</div>
+    <div class="body cols-3"><div class="card"><div class="card-kicker">Мережа</div><ul class="clean"><li>запити — у main, через <code>net.fetch</code></li><li><code>res.ok</code>, <code>await res.json()</code>, таймаут</li><li>у вікно — через <code>ipcMain.handle</code></li></ul></div><div class="card"><div class="card-kicker">Офлайн</div><ul class="clean"><li><code>net.isOnline()</code> + <code>try/catch</code></li><li>кеш у <code>userData</code>: <code>{ savedAt, data }</code></li><li>картинки — data URL</li></ul></div><div class="card"><div class="card-kicker">Завантаження</div><ul class="clean"><li><code>downloadURL</code> → <code>will-download</code></li><li><code>setSavePath</code>, <code>updated</code>, <code>done</code></li><li><code>setProgressBar</code>, <code>Notification</code>, <code>shell</code></li></ul></div></div>
+    <div class="tnote"><div class="tn-h">🎙 Для викладача</div><p>Можна запустити Kahoot замість або після тесту. Добре завершити демонстрацією: хтось із учнів показує свою програму і робочий стіл з новими шпалерами.</p></div>
+  </template>
+
+  <script src="/levels.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    const { LESSON, LEVELS, MAX, quizPoints } = window.CREATOR;
+    const KEY = 'creator-electron8-student';
+    const TEACHER = location.pathname === '/tasks'; // усі завдання для адміна
+    const $ = (s, el = document) => el.querySelector(s);
+    const app = $('#app');
+
+    // ---------- тести ----------
+    const QUIZ = {"l2": [{"q": "Чому запити до API робимо в main, а не у вікні?", "o": ["Так швидше працює React", "Немає CORS і ключі API не видно в DevTools", "Вікно не вміє fetch", "Так вимагає Picsum"], "ok": 1, "ex": "Main — не браузер: CORS не діє, а його код не видно користувачу."}, {"q": "Що поверне <code>fetch</code>, якщо сервер відповів 404?", "o": ["Кине помилку", "Відповідь з res.ok === false", "null", "Нічого — зависне"], "ok": 1, "ex": "Помилка буває лише, коли відповіді немає взагалі. 404 перевіряємо через res.ok."}, {"q": "Навіщо <code>AbortSignal.timeout(8000)</code>?", "o": ["Щоб повторити запит", "Щоб скасувати запит, якщо сервер мовчить 8 секунд", "Щоб зберегти кеш", "Щоб прискорити інтернет"], "ok": 1, "ex": "Без таймауту програма може чекати хвилинами."}, {"q": "Як дані з main потрапляють у React?", "o": ["Через localStorage", "Як відповідь ipcMain.handle на invoke з preload", "Через файл", "Через window.fetch"], "ok": 1, "ex": "React → window.api → invoke → handle → return → React."}], "l5": [{"q": "Що означає <code>net.isOnline() === true</code>?", "o": ["Сервер Picsum точно працює", "Є підключення до мережі, але запит усе одно може не вдатися", "Кеш порожній", "Інтернет швидкий"], "ok": 1, "ex": "Тому ще й try/catch навколо запиту."}, {"q": "Де зберігаємо кеш?", "o": ["У папці src проєкту", "У app.getPath(\"userData\")", "У localStorage", "На робочому столі"], "ok": 1, "ex": "userData — папка програми, куди можна писати і після встановлення."}, {"q": "Навіщо мініатюри перетворювати на data URL?", "o": ["Щоб були яскравіші", "Щоб картинка зберігалась у кеші і показувалась офлайн", "Так менше важать", "Щоб React швидше рендерив"], "ok": 1, "ex": "Посилання офлайн не відкриється, а data URL — це сама картинка в рядку."}, {"q": "Як перевірити офлайн-режим, якщо DevTools → Offline не допомагає?", "o": ["Ніяк", "Вимкнути Wi-Fi або тимчасово зіпсувати адресу API", "Видалити node_modules", "Перезавантажити компʼютер"], "ok": 1, "ex": "DevTools Offline «вимикає» лише вікно, а запити йдуть з main."}], "l7": [{"q": "Що запускає завантаження файлу?", "o": ["shell.openPath(url)", "win.webContents.downloadURL(url)", "net.isOnline()", "item.resume()"], "ok": 1, "ex": "downloadURL — і далі подія will-download."}, {"q": "Що буде без <code>item.setSavePath(...)</code>?", "o": ["Файл не завантажиться", "Electron покаже діалог «Зберегти як»", "Файл збережеться в src", "Програма закриється"], "ok": 1, "ex": "setSavePath одразу в will-download — і діалогу не буде."}, {"q": "Як показати прогрес на іконці в панелі задач?", "o": ["win.setProgressBar(0.4)", "Notification", "item.pause()", "app.setBadgeCount()"], "ok": 0, "ex": "0…1 — частка, -1 — прибрати смужку."}, {"q": "Яку подію чекаємо, щоб показати «✅ Завантажено»?", "o": ["updated", "will-download", "done зі станом completed", "ready-to-show"], "ok": 2, "ex": "done приходить і при скасуванні — тому перевіряємо state === \"completed\"."}], "l10": [{"q": "Чим <code>net.fetch</code> відрізняється від звичайного fetch у Node?", "o": ["Нічим", "Йде через мережу Chromium: проксі і сертифікати системи", "Працює лише офлайн", "Не вміє JSON"], "ok": 1, "ex": "Тому він працює в мережах з проксі, як браузер."}, {"q": "Що треба зробити після зміни файлу в <code>src/main</code>?", "o": ["Нічого — Vite оновить сам", "Перезапустити npm run dev", "Перевстановити node_modules", "Очистити кеш"], "ok": 1, "ex": "Гаряче оновлення працює лише для renderer."}, {"q": "Що робить стратегія «мережа спершу»?", "o": ["Завжди бере кеш", "Пробує мережу, при помилці бере кеш", "Видаляє кеш", "Нічого не зберігає"], "ok": 1, "ex": "Свіже, коли можна, збережене — коли ні."}, {"q": "Навіщо Map <code>waiting</code> у менеджері завантажень?", "o": ["Щоб за адресою знайти наше завантаження в will-download", "Щоб зберігати кеш", "Щоб рахувати фото", "Для сповіщень"], "ok": 0, "ex": "will-download не знає наш id — шукаємо за item.getURL()."}, {"q": "Чому <code>getTotalBytes()</code> може повернути 0?", "o": ["Файл порожній", "Сервер не повідомив розмір", "Немає інтернету", "Завантаження на паузі"], "ok": 1, "ex": "Тоді показуємо отримані МБ без відсотків."}, {"q": "Чому для команд ОС краще <code>execFile</code> з масивом аргументів?", "o": ["Швидше", "Шлях з пробілами чи лапками не зламає команду", "Працює без ОС", "Так коротше"], "ok": 1, "ex": "Аргументи передаються окремо — без «склеювання» рядка."}]};
+
+    // ---------- стан ----------
+    const newId = () => 's-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-6);
+    function load() { try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.id) return o; } catch (e) {} return { id: newId(), first: '', last: '' }; }
+    let S = load();
+    let ME = null;                // запис із сервера (рівні, бали)
+    let META = { focus: { on: false } };
+    let ONLINE = false;
+    let view = { name: 'start' };
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+    const lvState = (id) => (ME && ME.lv && ME.lv[id]) || null;
+    const isDone = (id) => { const r = lvState(id); return !!r && r.st !== 'returned'; };
+    const unlocked = (i) => i === 0 || !!lvState(LEVELS[i - 1].id);
+
+    // ---------- мережа ----------
+    async function api(path, body) {
+      const r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' });
+      let j = {}; try { j = await r.json(); } catch (e) {}
+      if (!r.ok) throw new Error(j.error || 'Помилка ' + r.status);
+      return j;
+    }
+    function setNet(ok) {
+      ONLINE = ok;
+      const n = $('#tb-net');
+      n.innerHTML = ok ? '<i>🟢</i><span>Адмін бачить прогрес</span>' : '<i>🟠</i><span>Немає зв’язку</span>';
+      n.classList.toggle('off', !ok);
+    }
+    let es = null;
+    function listen() {
+      if (es) es.close();
+      es = new EventSource('/api/stream?id=' + encodeURIComponent(S.id));
+      es.addEventListener('meta', (e) => { META = JSON.parse(e.data); setNet(true); applyFocus(); });
+      es.addEventListener('me', (e) => { setMe(JSON.parse(e.data)); setNet(true); });
+      es.onerror = () => setNet(false);
+      es.onopen = () => { setNet(true); flushQuiz(); lastPos = ''; report(); };
+    }
+    function setMe(m) {
+      const old = ME; ME = m;
+      if (old) notifyChanges(old, m);
+      head();
+      if (view.name === 'map') renderMap();
+      if (view.name === 'level') refreshTask();
+      if (view.name === 'final') renderFinal();
+    }
+    function notifyChanges(a, b) {
+      for (const l of LEVELS) {
+        const x = (a.lv || {})[l.id], y = (b.lv || {})[l.id];
+        if (!y || (x && x.st === y.st && x.pts === y.pts)) continue;
+        if (y.st === 'approved') toast(`✅ ${l.title}: зараховано +${y.pts}`);
+        if (y.st === 'returned') toast(`↩ ${l.title}: треба доробити`);
+      }
+      if ((b.bonus || 0) !== (a.bonus || 0)) toast((b.bonus > a.bonus ? '🎁 Бонус +' : 'Бонус ') + (b.bonus - a.bonus));
+    }
+    let wT = null;
+    let lastPos = '';
+    function where(level, phase) {
+      view.pos = { level, phase };
+      const k = level + '|' + phase; if (k === lastPos) return; lastPos = k;
+      clearTimeout(wT); wT = setTimeout(report, 200);
+    }
+    function report() { if (!ME || !view.pos) return; api('/api/where', { id: S.id, ...view.pos }).catch(() => {}); }
+
+    // тест, пройдений без звʼязку, надішлеться пізніше
+    function queueQuiz(level, mistakes) { S.quiz = S.quiz || {}; S.quiz[level] = mistakes; save(); flushQuiz(); }
+    function flushQuiz() {
+      if (!S.quiz || !ME) return;
+      for (const [level, mistakes] of Object.entries(S.quiz)) {
+        api('/api/quiz', { id: S.id, level, mistakes }).then((j) => { delete S.quiz[level]; save(); setMe(j.me); }).catch(() => {});
+      }
+    }
+
+    // ---------- шапка ----------
+    function head() {
+      $('#topbar').style.display = view.name === 'start' ? 'none' : '';
+      $('#tb-who').textContent = `👤 ${S.first || '—'} ${S.last || ''}`.trim();
+      const total = ME ? ME.total : 0;
+      $('#tb-score').textContent = `⭐ ${total} / ${MAX}`;
+      const done = LEVELS.filter((l) => isDone(l.id)).length;
+      $('#tb-bar').style.width = (done / LEVELS.length * 100) + '%';
+    }
+
+    // ---------- логотип ----------
+    const LOGO = (id) => `<svg class="mini-logo" viewBox="0 0 350 110" xmlns="http://www.w3.org/2000/svg" aria-label="Creator IT Academy">
+      <polygon points="34,12 45,12 20,76 9,76" fill="#f39200" />
+      <text x="48" y="67" fill="#ffffff" font-family="Montserrat, sans-serif" font-weight="700" font-size="55" letter-spacing="-1">creat</text>
+      <g transform="translate(222, 49)"><clipPath id="${id}"><circle cx="0" cy="0" r="16.5" /></clipPath>
+        <g clip-path="url(#${id})"><rect x="-18" y="-18" width="36" height="18" fill="#0057b7" /><rect x="-18" y="0" width="36" height="18" fill="#ffd700" /></g></g>
+      <text x="244" y="67" fill="#ffffff" font-family="Montserrat, sans-serif" font-weight="700" font-size="55">r</text>
+      <text x="33" y="102" fill="#9ca3af" font-family="Montserrat, sans-serif" font-weight="400" font-size="28" letter-spacing="1.5">IT Academy</text></svg>`;
+    const LOGO_BIG = `<svg width="300" height="107" viewBox="0 0 350 125" xmlns="http://www.w3.org/2000/svg" aria-label="Creator IT Academy" style="max-width:100%">
+      <rect width="350" height="125" rx="8" fill="#050505" />
+      <polygon points="34,12 45,12 20,76 9,76" fill="#f39200" />
+      <text x="48" y="67" fill="#ffffff" font-family="Montserrat, sans-serif" font-weight="700" font-size="55" letter-spacing="-1">creat</text>
+      <g transform="translate(222, 49)"><clipPath id="ua-big"><circle cx="0" cy="0" r="16.5" /></clipPath>
+        <g clip-path="url(#ua-big)"><rect x="-18" y="-18" width="36" height="18" fill="#0057b7" /><rect x="-18" y="0" width="36" height="18" fill="#ffd700" /></g></g>
+      <text x="244" y="67" fill="#ffffff" font-family="Montserrat, sans-serif" font-weight="700" font-size="55">r</text>
+      <text x="33" y="108" fill="#ffffff" font-family="Montserrat, sans-serif" font-weight="300" font-size="34" letter-spacing="1.5">IT Academy</text></svg>`;
+    $('.logo-slot').outerHTML = LOGO('ua-top').replace('<svg class="mini-logo"', '<svg class="mini-logo" data-go="map"');
+
+    // ---------- підсвітка коду ----------
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    function highlight(src, term) {
+      const re = term
+        ? /(#[^\n]*)|\b(npm|npx|cd|node|install|run|dev)\b|((?<=\s)--?[\w-]*)/g
+        : /(\{\/\*[\s\S]*?\*\/\}|\/\/[^\n]*)|('[^'\n]*'|"[^"\n]*"|`[^`]*`)|(=>|<\/?[A-Za-z][\w.]*|<\/?>|\/?>)|\b(import|from|export|default|function|return|const|let|if|else|true|false|null|require|new|async|await|typeof|try|catch|finally|throw)\b|\b(\d+)\b|\b([A-Za-z_]\w*)(?=\()/g;
+      let out = '', last = 0, m;
+      while ((m = re.exec(src))) {
+        out += esc(src.slice(last, m.index));
+        const t = esc(m[0]);
+        if (term) out += m[1] ? `<span class="tok-c">${t}</span>` : m[2] ? `<span class="tok-k">${t}</span>` : `<span class="tok-n">${t}</span>`;
+        else { const cls = m[1] ? 'c' : m[2] ? 's' : m[3] ? (m[0] === '=>' ? 'k' : 't') : m[4] ? 'k' : m[5] ? 'n' : 'f'; out += `<span class="tok-${cls}">${t}</span>`; }
+        last = re.lastIndex;
+      }
+      return out + esc(src.slice(last));
+    }
+    function decorate(root) {
+      root.querySelectorAll('.code-win').forEach((win) => {
+        const pre = win.querySelector('pre.code'); const raw = pre.textContent;
+        pre.dataset.raw = raw; pre.innerHTML = highlight(raw, !!win.dataset.term);
+        const bar = document.createElement('div'); bar.className = 'code-bar';
+        bar.innerHTML = `<i></i><i></i><i></i><span>${esc(win.dataset.file || '')}</span><button class="copy-btn" type="button">Копіювати</button>`;
+        win.prepend(bar);
+      });
+    }
+
+    // ---------- екран 1: старт ----------
+    const ART = `<img src="/img/title.jpg" alt="Програма «Шпалери дня»" style="width:100%;max-width:560px;border-radius:18px;border:1px solid rgba(255,255,255,.14);display:block;margin:0 auto;filter:drop-shadow(0 20px 40px rgba(0,0,0,.6))">`;
+    function renderStart(msg) {
+      view = { name: 'start' }; head();
+      if (!document.getElementById('start-screen')) {
+        app.innerHTML = `<section class="screen title-grid" id="start-screen">
+          <div>
+            ${LOGO_BIG}
+            <div class="eyebrow">Курс ${esc(LESSON.course)} · Урок №${LESSON.num}</div>
+            <h1 class="hero-title"><span class="highlight-react">Шпалери</span><br><span class="orange-slash">/</span><span class="highlight-gold">дня</span></h1>
+            <p class="hero-subtitle">Вчимо Electron ходити в інтернет: галерея фото з API, фото дня, робота без інтернету, менеджер завантажень з прогресом — і кнопка «Встановити як шпалери». Проходь рівні, надсилай скріни — і збирай бали.</p>
+            <div class="meta-badges">
+              <span class="pill">⏱ 120 хвилин</span>
+              <span class="pill">🧩 ${LEVELS.length} рівнів</span>
+              <span class="pill">⭐ ${MAX} балів</span>
+              <span class="pill">🆘 готовий проєкт кожного етапу</span>
+            </div>
+            <div class="join">
+              <div class="two">
+                <div><label class="lbl" for="first">Ім’я</label><input class="inp" id="first" maxlength="30" autocomplete="given-name" placeholder="Олена"></div>
+                <div><label class="lbl" for="last">Прізвище</label><input class="inp" id="last" maxlength="30" autocomplete="family-name" placeholder="Коваль"></div>
+              </div>
+              <div class="form-msg" id="form-msg"></div>
+              <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+                <button class="nav-btn primary big" id="go">Почати урок →</button>
+                <button class="linkish" id="other" hidden>Я інший учень</button>
+              </div>
+            </div>
+          </div>
+          <div class="title-artwork">${ART}</div>
+        </section>`;
+        $('#first').value = S.first || ''; $('#last').value = S.last || '';
+        ['#first', '#last'].forEach((q) => $(q).addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); }));
+        $('#go').addEventListener('click', join);
+        $('#other').addEventListener('click', () => {
+          if (!$('#other').dataset.armed) { $('#other').dataset.armed = 1; $('#other').textContent = 'Натисни ще раз — почати з нуля'; return; }
+          S = { id: newId(), first: '', last: '' }; ME = null; save(); listen(); app.innerHTML = ''; applyFocus(); renderStart();
+        });
+      }
+      $('#other').hidden = !ME;
+      $('#form-msg').textContent = msg || '';
+    }
+    async function join() {
+      const tidy = (v) => v.trim().replace(/\s+/g, ' ');
+      const first = tidy($('#first').value), last = tidy($('#last').value);
+      if (first.length < 2) return renderStart('Введи ім’я');
+      if (last.length < 2) return renderStart('Введи прізвище');
+      S.first = first; S.last = last; save();
+      const b = $('#go'); b.disabled = true; b.innerHTML = '<span class="spinner"></span> Підключаємося…';
+      try { const j = await api('/api/hello', { id: S.id, first, last }); ME = j.me; renderMap(); applyFocus(); }
+      catch (e) { b.disabled = false; b.textContent = 'Почати урок →'; renderStart(ONLINE ? e.message : 'Немає зв’язку з сервером. Перевір Wi-Fi і спробуй ще раз.'); }
+    }
+
+    // ---------- екран 2: карта ----------
+    function stateBadge(l, i) {
+      const r = lvState(l.id);
+      if (!r) return unlocked(i) ? '<span class="lv-state st-go">▶ Почати</span>' : '<span class="lv-state">🔒 Закрито</span>';
+      if (r.st === 'pending') return '<span class="lv-state st-pending">⏳ На перевірці</span>';
+      if (r.st === 'returned') return '<span class="lv-state st-ret">↩ Доробити</span>';
+      if (r.st === 'sos') return '<span class="lv-state st-sos">🆘 Розвʼязок · 0 б</span>';
+      return `<span class="lv-state st-ok">✅ +${r.pts} ${l.type !== 'photo' && r.mist ? `· помилок: ${r.mist}` : ''}</span>`;
+    }
+    function nextIndex() { const i = LEVELS.findIndex((l, k) => unlocked(k) && !lvState(l.id)); return i; }
+    function renderMap() {
+      view = { name: 'map', pos: view.pos }; head(); where(null, 'map');
+      const nx = nextIndex();
+      const allDone = LEVELS.every((l) => lvState(l.id));
+      const ret = LEVELS.filter((l) => (lvState(l.id) || {}).st === 'returned');
+      app.innerHTML = `<section class="screen">
+        <div class="slide-header">
+          <div>
+            <div class="tag-row"><div class="slide-step-tag">Electron · Урок 8</div><div class="slide-step-tag pts">⭐ ${ME ? ME.total : 0} / ${MAX}</div>${ME && ME.bonus ? `<div class="slide-step-tag game">🎁 бонус ${ME.bonus > 0 ? '+' : ''}${ME.bonus}</div>` : ''}</div>
+            <h2 class="slide-title"><span class="orange-slash">/</span>Карта уроку</h2>
+          </div>
+          ${allDone ? '<button class="nav-btn primary big" data-go="final">🏁 Мій підсумок</button>' : nx >= 0 ? `<button class="nav-btn primary big" data-lvl="${nx}">${lvState(LEVELS[0].id) ? 'Продовжити' : 'Почати'}: рівень ${nx + 1} →</button>` : ''}
+        </div>
+        ${ret.length ? `<div class="status-box ret" style="margin-bottom:16px">↩ Адмін повернув на доопрацювання: <b>${ret.map((l) => esc(l.title)).join(', ')}</b>. Відкрий рівень, виправ і надішли ще раз.</div>` : ''}
+        <div class="map-grid">
+          ${LEVELS.map((l, i) => {
+            const r = lvState(l.id);
+            return `<button class="lv-card ${l.type} ${unlocked(i) ? '' : 'locked'} ${i === nx ? 'here' : ''}" data-lvl="${i}" ${unlocked(i) ? '' : 'disabled'}>
+              <div class="lv-num">РІВЕНЬ ${i + 1} · ${esc(l.tag).toUpperCase()} · ${l.points} Б</div>
+              <div class="lv-title">${l.icon} ${esc(l.title)}</div>
+              <div class="lv-kind">${l.type === 'quiz' ? '🧩 Тест — бали одразу' : l.type === 'auto' ? '🕹 Інтерактив — бали одразу' : '📸 Скрін або фото — бали ставить адмін'}</div>
+              ${r && r.st === 'returned' && r.comment ? `<div class="lv-comment">💬 ${esc(r.comment)}</div>` : ''}
+              ${stateBadge(l, i)}
+            </button>`;
+          }).join('')}
+        </div>
+      </section>`;
+    }
+
+    // ---------- екран 3: рівень ----------
+    function renderLevel(i) {
+      if (!unlocked(i)) return toast('Спершу пройди попередній рівень');
+      const L = LEVELS[i];
+      view = { name: 'level', i, pos: view.pos, files: [] }; head();
+      const tpl = document.getElementById('lvl-' + L.id).content.cloneNode(true);
+      const shoot = tpl.querySelector('[data-shoot]'); if (shoot) shoot.remove();
+      const tagCls = L.tag === 'Практика' ? 'solo' : L.tag === 'Разом' ? 'together' : L.tag === 'Фінал' ? 'game' : L.tag === 'Вправа' ? 'drill' : '';
+      app.innerHTML = `<section class="screen">
+        <div class="slide-header">
+          <div>
+            <div class="tag-row"><div class="slide-step-tag ${tagCls}">Рівень ${i + 1} із ${LEVELS.length} · ${esc(L.tag)}</div><div class="slide-step-tag pts">⭐ ${L.points} балів</div></div>
+            <h2 class="slide-title"><span class="orange-slash">/</span>${L.icon} ${esc(L.title)}</h2>
+          </div>
+          <button class="nav-btn ghost" data-go="map">← Карта уроку</button>
+        </div>
+        <div id="lvl-content"></div>
+        <div class="task ${L.type}" id="task"></div>
+        <div class="bottom-nav">
+          <button class="nav-btn" ${i ? `data-lvl="${i - 1}"` : 'data-go="map"'}>← ${i ? 'Попередній рівень' : 'Карта'}</button>
+          <button class="nav-btn primary" id="next-btn">${i < LEVELS.length - 1 ? 'Наступний рівень →' : '🏁 Підсумок'}</button>
+        </div>
+      </section>`;
+      const content = $('#lvl-content'); content.appendChild(tpl); decorate(content);
+      view.shoot = shoot ? shoot.outerHTML : '';
+      $('#next-btn').addEventListener('click', () => {
+        if (!lvState(L.id)) return toast(L.type === 'quiz' ? 'Спершу пройди тест унизу' : L.type === 'auto' ? 'Спершу виконай вправи унизу' : 'Спершу надішли скрін унизу');
+        if (i < LEVELS.length - 1) renderLevel(i + 1); else renderFinal();
+      });
+      buildTask();
+      window.scrollTo({ top: 0 });
+      where(i, 'read');
+      // учень дійшов до завдання — «виконує»
+      const task = $('#task');
+      if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver((ents) => { if (ents.some((e) => e.isIntersecting) && view.name === 'level' && view.i === i) { where(i, 'task'); io.disconnect(); } }, { threshold: .25 });
+        io.observe(task); view.io = io;
+      }
+    }
+    function refreshTask() { if (view.name === 'level') buildTask(true); }
+    function buildTask(soft) {
+      const L = LEVELS[view.i];
+      $('#next-btn').disabled = !lvState(L.id);
+      if (L.type === 'quiz') return buildQuiz(L, soft);
+      if (L.type === 'auto') return buildAuto(L, soft);
+      buildPhoto(L);
+    }
+
+    // --- тест ---
+    function buildQuiz(L, soft) {
+      const box = $('#task'); const r = lvState(L.id) || (S.quiz && S.quiz[L.id] != null ? { st: 'passed', pts: quizPoints(L.points, S.quiz[L.id]), mist: S.quiz[L.id], local: true } : null);
+      if (soft && box.dataset.built) { const st = box.querySelector('#quiz-status'); if (st) st.innerHTML = quizStatus(L, r); return; }
+      box.dataset.built = 1;
+      const qs = QUIZ[L.id];
+      box.innerHTML = `<h3>🧩 Тест рівня <span class="quiz-score" id="qscore">0 / ${qs.length}</span></h3>
+        <p class="sub">Обери правильну відповідь. Без помилок — ${L.points} балів, кожна помилка −2 (але не менше ${Math.ceil(L.points / 2)}). Зараховується перша спроба.</p>
+        <div id="quiz-status">${quizStatus(L, r)}</div>
+        <div class="quiz-grid">${qs.map((q, n) => `<div class="quiz-q" data-n="${n}"><div class="qq-n">${n + 1}</div><div class="qq-t">${q.q}</div>
+          <div class="qq-opts">${q.o.map((o, k) => `<button type="button" data-k="${k}">${esc(o)}</button>`).join('')}</div><div class="qq-ex">💡 ${esc(q.ex)}</div></div>`).join('')}</div>`;
+      let right = 0, mistakes = 0;
+      box.querySelectorAll('.quiz-q').forEach((qEl) => {
+        const q = qs[+qEl.dataset.n];
+        qEl.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+          if (qEl.classList.contains('done')) return;
+          where(view.i, 'task');
+          if (+b.dataset.k === q.ok) {
+            b.classList.add('ok'); qEl.classList.add('done'); right++;
+            $('#qscore').textContent = `${right} / ${qs.length}`;
+            if (right === qs.length) finishQuiz(L, mistakes);
+          } else if (!b.classList.contains('bad')) { b.classList.add('bad'); mistakes++; }
+        }));
+      });
+    }
+    function quizStatus(L, r) {
+      if (!r) return '';
+      return `<div class="status-box ok">✅ ${L.type === 'auto' ? 'Вправи зараховано' : 'Тест зараховано'}: <b>+${r.pts} балів</b>${r.mist ? ` (помилок: ${r.mist})` : ' — без жодної помилки!'}${r.local ? ' · надішлеться, щойно зʼявиться звʼязок' : ''}. Можеш пройти ще раз для тренування — бали не зміняться.</div>`;
+    }
+    function finishQuiz(L, mistakes) {
+      if (lvState(L.id)) { toast('Тренування завершено 👍'); return; }
+      const pts = quizPoints(L.points, mistakes);
+      toast(`🎉 ${L.type === 'auto' ? 'Вправи виконано' : 'Тест пройдено'}: +${pts} балів`);
+      queueQuiz(L.id, mistakes);
+      $('#quiz-status').innerHTML = quizStatus(L, { pts, mist: mistakes, local: !ONLINE });
+      $('#next-btn').disabled = false;
+    }
+
+    // --- фото ---
+    function fileUrl(f) { return `/api/file?id=${encodeURIComponent(S.id)}&f=${encodeURIComponent(f)}`; }
+    function fmtTime(t) { const d = new Date(t); return d.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' }); }
+    function buildPhoto(L) {
+      const box = $('#task'); const r = lvState(L.id);
+      const canSend = !r || (r.st !== 'approved' && r.st !== 'sos');
+      let status = '';
+      if (r && r.st === 'pending') status = `<div class="status-box pending">⏳ <b>Надіслано на перевірку</b> о ${fmtTime(r.at)}. Можеш іти далі — бали зʼявляться, щойно адмін перевірить. Якщо забув щось, додай ще фото.</div>`;
+      if (r && r.st === 'returned') status = `<div class="status-box ret">↩ <b>Адмін повернув на доопрацювання.</b>${r.comment ? `<br>💬 ${esc(r.comment)}` : ''}<br>Виправ і надішли новий скрін.</div>`;
+      if (r && r.st === 'approved') status = `<div class="status-box ok">✅ <b>Зараховано: +${r.pts} із ${L.points} балів.</b>${r.comment ? `<br>💬 ${esc(r.comment)}` : ''}</div>`;
+      if (r && r.st === 'sos') status = `<div class="status-box sos">🆘 <b>Ти взяв готовий розвʼязок</b> о ${fmtTime(r.at)} — бали за цей рівень не нараховуються, наступний рівень відкрито. Розбери рішення нижче, щоб наступного разу впоратись самому.${r.comment ? `<br>💬 ${esc(r.comment)}` : ''}</div>`;
+      const sent = r && r.files && r.files.length ? `<div class="card-kicker" style="margin-top:4px">Ти надіслав(ла)</div><div class="thumbs">${r.files.map((x) => `<div class="thumb"><img src="${fileUrl(x.f)}" alt="Надіслане фото" data-zoom="${fileUrl(x.f)}"><div class="tm">${fmtTime(x.t)}</div></div>`).join('')}</div>` : '';
+      box.innerHTML = `<h3>📸 Здай етап</h3>
+        <p class="sub">Надішли скрін або фото екрана з результатом. Адмін перевірить і поставить до <b style="color:#fde68a">${L.points} балів</b>.</p>
+        ${view.shoot}
+        ${status}
+        ${canSend ? `<div class="drop" id="drop">
+          <div class="big">🖼️</div>
+          <div class="t1">Перетягни сюди, натисни, щоб вибрати, або сфотографуй</div>
+          <div class="t2">На компʼютері: <span class="kbd">Win</span>+<span class="kbd">Shift</span>+<span class="kbd">S</span> (Mac: <span class="kbd">⌘</span>+<span class="kbd">Ctrl</span>+<span class="kbd">Shift</span>+<span class="kbd">4</span>) — виділи область, потім <span class="kbd">Ctrl</span>+<span class="kbd">V</span> тут.<br>На телефоні — відкриється камера або галерея. До 3 фото за раз.</div>
+        </div>
+        <div class="thumbs" id="new-thumbs"></div>
+        <textarea class="inp" id="note" maxlength="300" placeholder="Коментар для адміна (необовʼязково): що вийшло, що не вийшло"></textarea>
+        <div class="task-actions"><button class="nav-btn primary big" id="send" disabled>📤 Надіслати на перевірку</button><span class="txt" id="send-msg"></span></div>` : ''}
+        ${sent ? `<div style="margin-top:18px">${sent}</div>` : ''}
+        <div id="sos-box">${sosPanel(L, r)}</div>`;
+      wireSos(L, r);
+      if (!canSend) return;
+      const drop = $('#drop');
+      drop.addEventListener('click', () => $('#file').click());
+      drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
+      drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+      drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); addFiles(e.dataTransfer.files); });
+      $('#send').addEventListener('click', () => sendPhotos(L));
+      drawNew();
+    }
+    function drawNew() {
+      const t = $('#new-thumbs'); if (!t) return;
+      t.innerHTML = view.files.map((d, k) => `<div class="thumb"><img src="${d}" alt="Нове фото" data-zoom="${d}"><button type="button" data-rm="${k}" title="Прибрати">✕</button></div>`).join('');
+      $('#send').disabled = !view.files.length;
+    }
+    async function addFiles(list) {
+      if (view.name !== 'level' || LEVELS[view.i].type !== 'photo' || !$('#drop')) return;
+      const imgs = Array.from(list || []).filter((f) => /^image\//.test(f.type));
+      if (!imgs.length) return toast('Це не зображення');
+      for (const f of imgs) {
+        if (view.files.length >= 3) { toast('Не більше 3 фото за раз'); break; }
+        try { view.files.push(await shrink(f)); } catch (e) { toast('Не вдалося відкрити фото'); }
+      }
+      where(view.i, 'task'); drawNew();
+    }
+    // зменшуємо фото до 1600 px і стискаємо в JPEG — швидко надсилається навіть із телефона
+    function shrink(file) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file); const img = new Image();
+        img.onload = () => {
+          const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+          const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+          const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(url); resolve(c.toDataURL('image/jpeg', 0.82));
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(); };
+        img.src = url;
+      });
+    }
+    async function sendPhotos(L) {
+      const b = $('#send'); b.disabled = true; b.innerHTML = '<span class="spinner"></span> Надсилаємо…';
+      try {
+        const j = await api('/api/upload', { id: S.id, level: L.id, images: view.files, note: $('#note').value });
+        view.files = []; ME = j.me; head(); buildTask(); toast('📤 Надіслано! Можна йти далі');
+      } catch (e) {
+        b.disabled = false; b.textContent = '📤 Надіслати на перевірку';
+        $('#send-msg').textContent = ONLINE ? '⚠️ ' + e.message : '⚠️ Немає звʼязку з сервером — спробуй ще раз за хвилину';
+      }
+    }
+    document.addEventListener('paste', (e) => {
+      const files = Array.from((e.clipboardData || {}).items || []).filter((it) => it.kind === 'file').map((it) => it.getAsFile()).filter(Boolean);
+      if (files.length && view.name === 'level') { e.preventDefault(); addFiles(files); }
+    });
+    $('#file').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
+
+    // ---------- екран 4: підсумок ----------
+    function renderFinal() {
+      view = { name: 'final', pos: view.pos }; head(); where(null, 'final');
+      const total = ME ? ME.total : 0;
+      const pend = LEVELS.filter((l) => (lvState(l.id) || {}).st === 'pending');
+      const missing = LEVELS.filter((l) => !lvState(l.id));
+      app.innerHTML = `<section class="screen">
+        <div class="slide-header">
+          <div><div class="tag-row"><div class="slide-step-tag game">Фінал · Kahoot!</div></div>
+          <h2 class="slide-title"><span class="orange-slash">/</span>Мій підсумок</h2></div>
+          <button class="nav-btn ghost" data-go="map">← Карта уроку</button>
+        </div>
+        <div class="body cols-3">
+          <div class="stage" style="text-align:center;display:flex;flex-direction:column;gap:10px;justify-content:center">
+            <div class="card-kicker">Бали за урок</div>
+            <div class="big-score"><span class="highlight-gold">${total}</span><span style="color:var(--text-dim);font-size:.45em"> / ${MAX}</span></div>
+            ${pend.length ? `<div class="txt">⏳ На перевірці ще ${pend.length} ${pend.length === 1 ? 'етап' : 'етапи'} — бали додадуться автоматично.</div>` : ''}
+            ${missing.length ? `<div class="txt" style="color:#fca5a5">Ще не здано: ${missing.map((l) => esc(l.title)).join(', ')}</div>` : ''}
+          </div>
+          <div class="card">
+            <div class="card-kicker">По рівнях</div>
+            ${LEVELS.map((l) => { const r = lvState(l.id); const s = !r ? '—' : r.st === 'pending' ? '⏳' : r.st === 'returned' ? '↩' : r.st === 'sos' ? '🆘 0' : `${r.pts}`; return `<div class="res-row"><span>${l.icon} ${esc(l.title)}</span><b>${s} / ${l.points}</b></div>`; }).join('')}
+            ${ME && ME.bonus ? `<div class="res-row"><span>🎁 Бонус від адміна</span><b>${ME.bonus > 0 ? '+' : ''}${ME.bonus}</b></div>` : ''}
+          </div>
+          <div class="stage" style="align-items:center;text-align:center;display:flex;flex-direction:column;gap:10px;justify-content:center">
+            <svg viewBox="0 0 120 120" width="100" height="100"><rect x="10" y="10" width="46" height="46" rx="10" fill="#ef4444"/><rect x="64" y="10" width="46" height="46" rx="10" fill="#0057b7"/><rect x="10" y="64" width="46" height="46" rx="10" fill="#f59e0b"/><rect x="64" y="64" width="46" height="46" rx="10" fill="#10b981"/><polygon points="33,22 45,44 21,44" fill="#fff"/><polygon points="87,20 99,33 87,46 75,33" fill="#fff"/><circle cx="33" cy="87" r="12" fill="#fff"/><rect x="76" y="76" width="22" height="22" fill="#fff"/></svg>
+            <div class="card-title">Kahoot! «Electron · Урок 8»</div>
+            <div class="txt">Відкрий <strong>kahoot.it</strong> і введи PIN, який покаже викладач.</div>
+            <a class="nav-btn primary" href="https://kahoot.it" target="_blank" rel="noopener">▶ kahoot.it</a>
+          </div>
+        </div>
+        <div class="slide-header" style="margin-top:10px"><h2 class="slide-title" style="font-size:clamp(20px,2vw,30px)"><span class="orange-slash">/</span>Домашнє завдання</h2></div>
+        <div class="body cols-3">
+          <div class="card" style="border-color:rgba(159,234,249,.5)"><div class="card-kicker" style="color:var(--react)">1 · Автошпалери</div><ul class="clean">
+            <li>Вмикач «Щодня ставити фото дня шпалерами» (модуль налаштувань з уроку 7)</li><li>При запуску: завантажити фото дня і встановити, якщо сьогодні ще не ставили</li></ul></div>
+          <div class="card" style="border-color:rgba(16,185,129,.5)"><div class="card-kicker" style="color:#34d399">2 · Прибирання кешу</div><ul class="clean">
+            <li>Пункт меню «Очистити кеш» з показом, скільки МБ звільнено</li><li>Кеш старший за 7 днів видаляти автоматично</li></ul></div>
+          <div class="card" style="border-color:rgba(245,158,11,.5)"><div class="card-kicker">3 · ⭐ Для охочих</div><ul class="clean">
+            <li>«Завантажити все обране» — черга, не більше 2 одночасно</li>
+            <li>Загальний прогрес усіх завантажень на іконці в панелі задач</li></ul></div>
+        </div>
+        <div class="body cols-2">
+          <div class="card"><div class="card-kicker">Сьогодні ми</div><ul class="clean">
+            <li>Ходили в інтернет з <strong>main</strong> через <code>net.fetch</code> і передавали дані у вікно через IPC</li>
+            <li>Обирали <strong>фото дня</strong> без випадковості — за номером дня</li>
+            <li>Навчили програму працювати <strong>офлайн</strong>: кеш у <code>userData</code> і картинки як data URL</li>
+            <li>Зробили <strong>менеджер завантажень</strong>: прогрес, пауза, сповіщення, смужка на іконці</li>
+            <li>Встановили фото <strong>шпалерами</strong> через команди ОС</li></ul></div>
+          <div class="card"><div class="card-kicker">Корисні посилання</div><ul class="clean">
+            <li><a href="https://www.electronjs.org/docs/latest/api/net" target="_blank" rel="noopener">net · net.fetch</a> · <a href="https://www.electronjs.org/docs/latest/api/download-item" target="_blank" rel="noopener">DownloadItem</a></li>
+            <li><a href="https://www.electronjs.org/docs/latest/api/browser-window#winsetprogressbarprogress-options" target="_blank" rel="noopener">setProgressBar</a> · <a href="https://www.electronjs.org/docs/latest/api/notification" target="_blank" rel="noopener">Notification</a></li>
+            <li><a href="https://picsum.photos" target="_blank" rel="noopener">Picsum Photos API</a></li></ul></div>
+        </div>
+      </section>`;
+      window.scrollTo({ top: 0 });
+    }
+
+    // ---------- дрібниці ----------
+    function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2600); }
+    async function copyText(text) {
+      try { await navigator.clipboard.writeText(text); return true; }
+      catch (e) { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (_) {} ta.remove(); return ok; }
+    }
+    document.addEventListener('click', async (e) => {
+      const go = e.target.closest('[data-go]');
+      if (go) { if (!ME) return; return go.dataset.go === 'final' ? renderFinal() : renderMap(); }
+      const lv = e.target.closest('[data-lvl]'); if (lv && !lv.disabled) return renderLevel(+lv.dataset.lvl);
+      const rm = e.target.closest('[data-rm]'); if (rm) { view.files.splice(+rm.dataset.rm, 1); return drawNew(); }
+      const z = e.target.closest('[data-zoom], img.shot');
+      if (z) { const lb = $('#lightbox'); lb.querySelector('img').src = z.dataset.zoom || z.src; lb.classList.add('open'); return; }
+      const cb = e.target.closest('.copy-btn');
+      if (cb) {
+        const win = cb.closest('.code-win'); let text = win.querySelector('pre.code').dataset.raw;
+        if (win.dataset.term) text = text.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#')).join('\n');
+        const ok = await copyText(text); cb.textContent = ok ? 'Скопійовано ✓' : 'Не вдалося'; setTimeout(() => (cb.textContent = 'Копіювати'), 1500); return;
+      }
+      const hint = e.target.closest('.hint'); if (hint) { hint.classList.add('open'); return; }
+      const st = e.target.closest('.step'); if (st) st.classList.toggle('done');
+    });
+    $('#lightbox').addEventListener('click', () => $('#lightbox').classList.remove('open'));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#lightbox').classList.remove('open'); });
+    $('#tb-who').addEventListener('click', () => { if (TEACHER) return teacherToggle(); app.innerHTML = ''; renderStart(); });
+
+
+
+
+    // ---------- 📖 Розбір → 🆘 готовий проєкт етапу ----------
+    const SOS_HTML = {};
+    const kitUrl = (L) => `/api/kit?id=${encodeURIComponent(S.id)}&level=${L.id}`;
+    const hinted = (L) => !!(ME && ME.hints && ME.hints[L.id]);
+    function sosPanel(L, r) {
+      if (!L.sos) return '';
+      const done = !!r && r.st === 'approved', sos = !!r && r.st === 'sos';
+      const half = Math.ceil(L.points / 2);
+      if (done || sos || hinted(L)) {
+        let h = '<div class="sos-wrap"><h3>📖 Розбір: теорія і розвʼязок</h3>';
+        if (!done && !sos) h += `<div class="status-box pending">📖 Ви відкрили розбір — за цей рівень максимум <b>${half} з ${L.points}</b> балів. Розберіться, напишіть код самі, перевірте — і здайте скрін вище.</div>`;
+        if (done || sos) h += `<a class="dl" href="${kitUrl(L)}" download><span class="ic">⬇</span><span><span class="t">Завантажити проєкт після цього етапу — ${esc(L.sos)}</span><span class="d">Розпакуйте, виконайте npm install і npm run dev — і продовжуйте з наступного рівня</span></span></a>`;
+        h += `<div id="sos-content" class="sos-content">${SOS_HTML[L.id] || '<div class="txt">Завантажуємо розбір…</div>'}</div>`;
+        if (!done && !sos) h += `<div class="sos-offer"><div><div class="card-title">🆘 Усе одно не виходить?</div>
+          <div class="txt">Завантажте <b>готовий проєкт цього етапу</b> (${esc(L.sos)}) і продовжуйте з наступного рівня разом з усіма. Але тоді <b>бали за рівень не нарахуються</b>, і викладач це побачить.</div></div>
+          <button type="button" class="nav-btn sos-btn" id="sos-go">🆘 Завантажити готовий проєкт</button></div>`;
+        return h + '</div>';
+      }
+      return `<div class="sos-offer hint-offer"><div><div class="card-title">📖 Не виходить?</div>
+        <div class="txt">Спершу — підказки 💡 вище. Не допомогло? Відкрийте <b>розбір</b>: детальна теорія до цієї практики і розвʼязок з поясненнями крок за кроком. Код пишете самі, але бали — максимум <b>${half} з ${L.points}</b>. А якщо і після розбору біда — там буде 🆘 з готовим проєктом етапу.</div></div>
+        <button type="button" class="nav-btn hint-btn" id="hint-go">📖 Відкрити розбір</button></div>`;
+    }
+    function arm(b, text, idle, fn) {
+      b.addEventListener('click', async () => {
+        if (!b.dataset.armed) { b.dataset.armed = 1; b.classList.add('armed'); b.textContent = text; setTimeout(() => { if (b.isConnected && !b.disabled) { delete b.dataset.armed; b.classList.remove('armed'); b.textContent = idle; } }, 6000); return; }
+        b.disabled = true; b.innerHTML = '<span class="spinner"></span> Відкриваємо…';
+        try { await fn(); } catch (e) { b.disabled = false; b.textContent = idle; toast('⚠️ ' + e.message); }
+      });
+    }
+    function wireSos(L, r) {
+      if (!L.sos) return;
+      if (hinted(L) || (r && (r.st === 'sos' || r.st === 'approved'))) {
+        if (SOS_HTML[L.id]) decorate($('#sos-content'));
+        else api(`/api/sos?id=${encodeURIComponent(S.id)}&level=${L.id}`).then((j) => {
+          SOS_HTML[L.id] = j.html;
+          const c = $('#sos-content'); if (c && view.name === 'level' && LEVELS[view.i].id === L.id) { c.innerHTML = j.html; decorate(c); }
+        }).catch((e) => { const c = $('#sos-content'); if (c) c.innerHTML = `<div class="txt">⚠️ ${esc(e.message)}</div>`; });
+      }
+      const hb = $('#hint-go');
+      if (hb) arm(hb, `Так, відкрити — максимум ${Math.ceil(L.points / 2)} балів`, '📖 Відкрити розбір', async () => { const j = await api('/api/hint', { id: S.id, level: L.id }); setMe(j.me); toast('📖 Розбір відкрито — розберіться і напишіть код самі'); });
+      const b = $('#sos-go');
+      if (b) arm(b, 'Так, завантажити — 0 балів за рівень', '🆘 Завантажити готовий проєкт', async () => { const j = await api('/api/sos', { id: S.id, level: L.id }); setMe(j.me); toast('⬇ Готовий проєкт етапу відкрито'); });
+    }
+
+    // ---------- інтерактивні вправи з автоперевіркою ----------
+    const EX = {};
+    const norm = (v) => String(v == null ? '' : v).toLowerCase().replace(/[«»"'`ʼ’]/g, '').replace(/\s+/g, ' ').trim();
+    const CHECK = '<div class="ex-row"><button type="button" class="nav-btn primary" data-check>Перевірити</button><span class="ex-msg"></span></div>';
+    function exHtml(e, k, T) {
+      let inner = '';
+      if (e.kind === 'ask') {
+        inner = T ? `<div class="t-answer">✅ ${esc(e.show)}</div>`
+          : '<div class="ex-row"><input class="inp" data-a maxlength="120" placeholder="Ваша відповідь" autocomplete="off"><button type="button" class="nav-btn primary" data-check>Перевірити</button><span class="ex-msg"></span></div>';
+      }
+      if (e.kind === 'blanks') {
+        const html = esc(e.code).replace(/\{(\d)\}/g, (_, i) => {
+          const b = e.blanks[+i];
+          return `<select class="inp ${T ? 'ok' : ''}" data-b="${i}" ${T ? 'disabled' : ''}><option value="">…</option>${b.o.map((o, j) => `<option value="${j}" ${T && j === b.ok ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+        });
+        inner = `<div class="code-win"><pre class="code blanks">${html}</pre></div>` + (T ? '' : CHECK);
+      }
+      if (e.kind === 'match') {
+        const rights = e.pairs.map((x) => x[1]);
+        const order = rights.map((_, i) => i).sort((a, b) => rights[a].localeCompare(rights[b], 'uk'));
+        inner = `<div class="ex-match">${e.pairs.map((x, i) => `<b>${esc(x[0])}</b><select class="inp ${T ? 'ok' : ''}" data-m="${i}" ${T ? 'disabled' : ''}><option value="">— оберіть —</option>${order.map((j) => `<option value="${j}" ${T && j === i ? 'selected' : ''}>${esc(rights[j])}</option>`).join('')}</select>`).join('')}</div>` + (T ? '' : CHECK);
+      }
+      if (e.kind === 'pick') {
+        inner = `<div class="ex-opts">${e.o.map((o, j) => `<button type="button" data-o="${j}" class="${T && j === e.ok ? 'ok' : ''}" ${T ? 'tabindex="-1"' : ''}>${e.code ? `<pre>${esc(o)}</pre>` : esc(o)}</button>`).join('')}</div>`;
+      }
+      return `<div class="ex ${T ? 'done' : ''}" data-k="${k}"><div class="ex-n">${k + 1}</div><div class="ex-q">${e.q}</div>${inner}<div class="ex-ex">💡 ${esc(e.ex)}</div></div>`;
+    }
+    function buildAuto(L, soft) {
+      const box = $('#task');
+      const r = lvState(L.id) || (S.quiz && S.quiz[L.id] != null ? { st: 'passed', pts: quizPoints(L.points, S.quiz[L.id]), mist: S.quiz[L.id], local: true } : null);
+      if (soft && box.dataset.built) { const st = box.querySelector('#quiz-status'); if (st) st.innerHTML = quizStatus(L, r); return; }
+      box.dataset.built = 1;
+      const list = EX[L.id];
+      box.innerHTML = `<h3>🕹 ${L.id === 'l3' ? 'Місії в пісочниці' : 'Вправи'} <span class="quiz-score" id="qscore">0 / ${list.length}</span></h3>
+        <p class="sub">Виконайте всі ${list.length}. Без помилок — ${L.points} балів, кожна помилкова перевірка −2 (але не менше ${Math.ceil(L.points / 2)}). Зараховується перша спроба.</p>
+        <div id="quiz-status">${quizStatus(L, r)}</div>
+        <div class="ex-list">${list.map((e, k) => exHtml(e, k, false)).join('')}</div>`;
+      let done = 0, mistakes = 0;
+      const solved = (el) => {
+        el.classList.add('done'); el.querySelectorAll('input, select, button').forEach((x) => (x.disabled = true));
+        done++; $('#qscore').textContent = `${done} / ${list.length}`;
+        if (done === list.length) finishQuiz(L, mistakes);
+      };
+      const wrong = (el, msg) => { mistakes++; const m = el.querySelector('.ex-msg'); if (m) { m.className = 'ex-msg bad'; m.textContent = msg || 'Не зовсім — спробуй ще'; } };
+      box.querySelectorAll('.ex').forEach((el) => {
+        const e = list[+el.dataset.k];
+        const check = () => {
+          where(view.i, 'task');
+          if (el.classList.contains('done')) return;
+          if (e.kind === 'ask') {
+            const inp = el.querySelector('[data-a]'); const v = norm(inp.value);
+            if (!v) return;
+            const ok = e.ok.some((a) => (e.contains ? v.includes(norm(a)) : v === norm(a)));
+            inp.classList.toggle('ok', ok); inp.classList.toggle('bad', !ok);
+            if (ok) { el.querySelector('.ex-msg').className = 'ex-msg ok'; el.querySelector('.ex-msg').textContent = '✅ Так!'; solved(el); } else wrong(el, 'Не зовсім — спробуй ще');
+          } else {
+            const sels = el.querySelectorAll('select'); let bad = 0, empty = 0;
+            sels.forEach((x) => {
+              const i = +(x.dataset.b ?? x.dataset.m);
+              const want = e.kind === 'blanks' ? e.blanks[i].ok : i;
+              if (x.value === '') { empty++; x.classList.remove('ok', 'bad'); return; }
+              const ok = +x.value === want; x.classList.toggle('ok', ok); x.classList.toggle('bad', !ok); if (!ok) bad++;
+            });
+            if (empty) { const m = el.querySelector('.ex-msg'); m.className = 'ex-msg bad'; m.textContent = 'Заповни всі пропуски'; return; }
+            if (bad) wrong(el, `Помилок: ${bad} — виправ червоні`);
+            else { el.querySelector('.ex-msg').className = 'ex-msg ok'; el.querySelector('.ex-msg').textContent = '✅ Усе правильно!'; solved(el); }
+          }
+        };
+        const btn = el.querySelector('[data-check]'); if (btn) btn.addEventListener('click', check);
+        const inp = el.querySelector('[data-a]'); if (inp) inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') check(); });
+        el.querySelectorAll('[data-o]').forEach((b) => b.addEventListener('click', () => {
+          if (el.classList.contains('done')) return;
+          where(view.i, 'task');
+          if (+b.dataset.o === e.ok) { b.classList.add('ok'); solved(el); }
+          else if (!b.classList.contains('bad')) { b.classList.add('bad'); mistakes++; }
+        }));
+      });
+    }
+
+    // ---------- режим фокусу: поки викладач пояснює, сторінка заблокована ----------
+    let FOCUS_WAS = false, FOCUS_LEVEL = null, lastAway = null;
+    const locked = () => document.body.classList.contains('focus-lock');
+    function applyFocus() {
+      if (TEACHER) return;
+      const f = (META && META.focus) || {};
+      const on = !!f.on && !!ME;
+      document.body.classList.toggle('focus-lock', on);
+      if (on) {
+        const L = f.level != null ? LEVELS[f.level] : null;
+        $('#focus-topic').innerHTML = L ? `Зараз пояснюємо: <b>${L.icon} ${esc(L.title)}</b>` : 'Викладач пояснює тему';
+        $('#focus-msg').textContent = f.msg || ''; $('#focus-msg').hidden = !f.msg;
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+        $('#lightbox').classList.remove('open');
+        FOCUS_LEVEL = f.level;
+      } else if (FOCUS_WAS) {
+        toast('✅ Можна працювати!');
+        const i = FOCUS_LEVEL;
+        if (i != null && unlocked(i) && !lvState(LEVELS[i].id) && !(view.name === 'level' && view.i === i)) renderLevel(i);
+      }
+      FOCUS_WAS = on;
+      attn();
+    }
+    // адмін бачить, хто під час фокусу перемкнувся на іншу вкладку чи програму
+    function attn() {
+      if (TEACHER || !ME) return;
+      const away = locked() && (document.hidden || !document.hasFocus());
+      if (away === lastAway) return;
+      lastAway = away;
+      api('/api/attn', { id: S.id, away }).catch(() => { lastAway = null; });
+    }
+    document.addEventListener('visibilitychange', attn);
+    window.addEventListener('blur', attn);
+    window.addEventListener('focus', attn);
+    ['keydown', 'paste', 'copy', 'contextmenu'].forEach((ev) => document.addEventListener(ev, (e) => {
+      if (locked()) { e.preventDefault(); e.stopPropagation(); }
+    }, true));
+
+    // ---------- режим викладача (/tasks): усі завдання, відповіді, фокус ----------
+    let TPIN = '', TSTU = {}, TI = 0, THIDE = false;
+    async function tapi(path, body) {
+      const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': TPIN }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+      let j = {}; try { j = await r.json(); } catch (e) {}
+      if (!r.ok) throw Object.assign(new Error(j.error || 'Помилка ' + r.status), { code: r.status });
+      return j;
+    }
+    async function teacherInit() {
+      document.body.classList.add('teacher');
+      document.title = 'Усі завдання — Electron, урок 8 | Creator IT Academy';
+      TPIN = localStorage.getItem('creator-admin-pin') || '';
+      if (!TPIN) return teacherLogin('');
+      try { await tapi('/api/admin/students'); teacherStart(); }
+      catch (e) { teacherLogin(e.code === 401 ? 'Невірний PIN' : 'Немає звʼязку з сервером'); }
+    }
+    function teacherLogin(msg) {
+      $('#topbar').style.display = 'none';
+      app.innerHTML = `<section class="screen"><div class="join" style="margin:10vh auto 0">${LOGO_BIG}
+        <h2 class="slide-title"><span class="orange-slash">/</span>Усі завдання уроку</h2>
+        <label class="lbl" for="tpin">PIN адміна</label>
+        <input class="inp" id="tpin" type="password" inputmode="numeric" style="letter-spacing:.3em;text-align:center;font-family:var(--mono)">
+        <div class="form-msg">${esc(msg || '')}</div>
+        <button class="nav-btn primary big" id="tgo">Відкрити →</button></div></section>`;
+      const go = async () => {
+        TPIN = $('#tpin').value.trim();
+        try { await tapi('/api/admin/students'); localStorage.setItem('creator-admin-pin', TPIN); teacherStart(); }
+        catch (e) { teacherLogin(e.code === 401 ? 'Невірний PIN' : 'Немає звʼязку з сервером'); }
+      };
+      $('#tgo').onclick = go; $('#tpin').addEventListener('keydown', (e) => e.key === 'Enter' && go()); $('#tpin').focus();
+    }
+    function teacherStart() {
+      $('#topbar').style.display = '';
+      $('#tb-score').style.display = 'none'; $('.tb-progress').style.visibility = 'hidden';
+      $('#tb-net').innerHTML = '<i>📋</i><span>Режим викладача</span>';
+      const m = /l(\d+)/.exec(location.hash); const h = m ? +m[1] : 1;
+      TI = h >= 1 && h <= LEVELS.length ? h - 1 : 0;
+      const es = new EventSource('/api/admin/stream?pin=' + encodeURIComponent(TPIN));
+      es.addEventListener('all', (e) => { TSTU = {}; JSON.parse(e.data).forEach((x) => (TSTU[x.id] = x)); tNav(); tFocus(); });
+      es.addEventListener('student', (e) => { const x = JSON.parse(e.data); TSTU[x.id] = x; tNav(); tFocus(); });
+      es.addEventListener('remove', (e) => { delete TSTU[JSON.parse(e.data).id]; tNav(); tFocus(); });
+      es.addEventListener('meta', (e) => { META = JSON.parse(e.data); tFocus(); });
+      es.onerror = () => { $('#tb-net').classList.add('off'); };
+      es.onopen = () => { $('#tb-net').classList.remove('off'); };
+      teacherToggle(false);
+    }
+    function teacherToggle(flip = true) {
+      if (flip) THIDE = !THIDE;
+      document.body.classList.toggle('t-hide', THIDE);
+      $('#tb-who').textContent = THIDE ? '🙈 Відповіді сховано' : '👁 Відповіді видно';
+      $('#tb-who').title = 'Сховати або показати відповіді (клавіша A) — зручно, коли показуєте екран учням';
+      renderTeacher();
+    }
+    const tOnline = () => Object.values(TSTU).filter((x) => x.online);
+    function tNav() {
+      const nav = $('#t-nav'); if (!nav) return;
+      const on = tOnline();
+      nav.innerHTML = '<div class="t-h">Рівні уроку</div>' + LEVELS.map((l, i) => {
+        const here = on.filter((x) => x.pos && x.pos.level === i).length;
+        const q = Object.values(TSTU).filter((x) => ((x.lv || {})[l.id] || {}).st === 'pending').length;
+        return `<button class="${i === TI ? 'on' : ''}" data-tl="${i}" title="${esc(l.title)}"><span class="ic">${l.icon}</span><span>${i + 1}. ${esc(l.title)}</span><span>${here ? `<span class="cnt" title="Учнів зараз на рівні">${here}</span>` : ''}${q ? ` <span class="cnt q" title="Скрінів на перевірці">⏳${q}</span>` : ''}</span></button>`;
+      }).join('') + `<div class="t-foot">🟢 Онлайн: ${on.length} із ${Object.keys(TSTU).length}<br><span class="t-keys">← → рівні · A відповіді · N нотатки</span><br><a href="/admin" target="_blank" rel="noopener">Панель адміна →</a></div>`;
+    }
+    function tFocus() {
+      const box = $('#t-focus'); if (!box) return;
+      const f = (META && META.focus) || {};
+      const on = tOnline();
+      const away = on.filter((x) => x.away);
+      box.classList.toggle('on', !!f.on);
+      const L = f.on && f.level != null ? LEVELS[f.level] : null;
+      box.innerHTML = f.on
+        ? `<span class="st">🎯 Фокус увімкнено${L ? `: ${L.icon} ${esc(L.title)}` : ''}</span>
+           <span class="sub2">👀 дивляться ${on.length - away.length} із ${on.length}${away.length ? ` · <span class="t-away">🙈 ${away.map((x) => esc(x.name)).join(', ')}</span>` : ''}</span>
+           <span class="grow" style="flex:1"></span><button class="nav-btn primary" data-tf="off">▶ Відпустити учнів</button>`
+        : `<span class="st">🎯 Фокус вимкнено</span><span class="sub2">Учні працюють самі</span><span class="grow" style="flex:1"></span>
+           <button class="nav-btn primary" data-tf="on">🎯 Пояснюю цей рівень — заблокувати учнів</button>`;
+    }
+    async function tSetFocus(on) {
+      try { META = await tapi('/api/admin/focus', on ? { on: true, level: TI } : { on: false }); tFocus(); toast(on ? '🎯 Учні дивляться на ваш екран' : '▶ Учні знову працюють'); }
+      catch (e) { toast('⚠️ ' + e.message); }
+    }
+    function renderTeacher() {
+      const L = LEVELS[TI];
+      if (location.hash !== '#l' + (TI + 1)) history.replaceState(null, '', '#l' + (TI + 1));
+      const tagCls = L.tag === 'Практика' ? 'solo' : L.tag === 'Разом' ? 'together' : L.tag === 'Фінал' ? 'game' : L.tag === 'Вправа' ? 'drill' : '';
+      app.innerHTML = `<section class="screen t-layout">
+        <aside class="t-nav" id="t-nav"></aside>
+        <div>
+          <div class="t-focus" id="t-focus"></div>
+          <div class="slide-header">
+            <div>
+              <div class="tag-row"><div class="slide-step-tag ${tagCls}">Рівень ${TI + 1} із ${LEVELS.length} · ${esc(L.tag)}</div><div class="slide-step-tag pts">⭐ ${L.points} балів</div><div class="slide-step-tag">${L.type === 'quiz' ? '🧩 тест' : L.type === 'auto' ? '🕹 вправи' : '📸 скрін'}</div></div>
+              <h2 class="slide-title"><span class="orange-slash">/</span>${L.icon} ${esc(L.title)}</h2>
+            </div>
+            <div style="display:flex;gap:8px"><button class="nav-btn" data-tl="${TI - 1}" ${TI ? '' : 'disabled'}>←</button><button class="nav-btn" data-tl="${TI + 1}" ${TI < LEVELS.length - 1 ? '' : 'disabled'}>→</button></div>
+          </div>
+          <div id="lvl-content"></div>
+          <div class="task ${L.type}" id="task"></div>
+        </div>
+      </section>`;
+      const tpl = document.getElementById('lvl-' + L.id).content.cloneNode(true);
+      const shoot = tpl.querySelector('[data-shoot]'); if (shoot) shoot.remove();
+      const content = $('#lvl-content'); content.appendChild(tpl); decorate(content);
+      if (!THIDE) content.querySelectorAll('.hint').forEach((h) => h.classList.add('open'));
+      const box = $('#task');
+      if (L.type === 'quiz') {
+        const qs = QUIZ[L.id];
+        box.innerHTML = `<h3>🧩 Тест рівня · ${qs.length} питань</h3><p class="sub">Учні бачать ці питання під теорією. Правильні відповіді підсвічено${THIDE ? ' (зараз сховано — клавіша A)' : ''}.</p>
+          <div class="quiz-grid t-quiz">${qs.map((q, n) => `<div class="quiz-q done"><div class="qq-n">${n + 1}</div><div class="qq-t">${q.q}</div>
+          <div class="qq-opts">${q.o.map((o, k) => `<button type="button" class="${k === q.ok ? 'ok' : ''}" tabindex="-1">${esc(o)}</button>`).join('')}</div><div class="qq-ex">💡 ${esc(q.ex)}</div></div>`).join('')}</div>`;
+      } else if (L.type === 'auto') {
+        const list = EX[L.id];
+        box.innerHTML = `<h3>🕹 Вправи · ${list.length}</h3><p class="sub">Учні виконують це під матеріалом, перевірка автоматична. Правильні відповіді підсвічено${THIDE ? ' (зараз сховано — клавіша A)' : ''}.</p><div class="ex-list">${list.map((e, k) => exHtml(e, k, true)).join('')}</div>`;
+      } else {
+        box.innerHTML = `<h3>📸 Що учень здає</h3><p class="sub">Скрін або фото результату. Бали (до ${L.points}) ставите в панелі адміна.</p>${shoot ? shoot.outerHTML : ''}`;
+        if (L.sos) {
+          box.insertAdjacentHTML('beforeend', `<div class="sos-wrap"><h3>📖 Розбір рішення</h3><p class="sub">Учень бачить його після «📖 Розбір» (максимум половина балів), «🆘» (0 балів, архів етапу) або коли етап зараховано.</p><a class="dl" href="/api/admin/kit?pin=${encodeURIComponent(TPIN)}&level=${L.id}" download><span class="ic">⬇</span><span><span class="t">${esc(L.sos)}</span><span class="d">Проєкт після цього етапу</span></span></a><div class="sos-content t-sos" id="sos-content">Завантажуємо…</div></div>`);
+          tapi('/api/admin/sos?level=' + L.id).then((j) => { const c = $('#sos-content'); if (c && LEVELS[TI].id === L.id) { c.innerHTML = j.html; decorate(c); } }).catch(() => {});
+        }
+      }
+      tNav(); tFocus();
+      window.scrollTo({ top: 0 });
+    }
+    document.addEventListener('click', (e) => {
+      if (!TEACHER) return;
+      const t = e.target.closest('[data-tl]'); if (t && !t.disabled) { TI = +t.dataset.tl; renderTeacher(); return; }
+      const f = e.target.closest('[data-tf]'); if (f) tSetFocus(f.dataset.tf === 'on');
+    });
+    window.addEventListener('hashchange', () => {
+      if (!TEACHER || !$('#t-nav')) return;
+      const m = /l(\d+)/.exec(location.hash); const i = m ? +m[1] - 1 : 0;
+      if (i >= 0 && i < LEVELS.length && i !== TI) { TI = i; renderTeacher(); }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (!TEACHER || !$('#t-nav') || /INPUT|TEXTAREA/.test((e.target || {}).tagName || '')) return;
+      if (e.key === 'ArrowRight' && TI < LEVELS.length - 1) { TI++; renderTeacher(); }
+      if (e.key === 'ArrowLeft' && TI > 0) { TI--; renderTeacher(); }
+      if (e.key === 'a' || e.key === 'A' || e.key === 'ф' || e.key === 'Ф') teacherToggle();
+      if (e.key === 'n' || e.key === 'N' || e.key === 'т' || e.key === 'Т') { const off = document.body.classList.toggle('t-nonotes'); toast(off ? '🙈 Нотатки сховано — можна показувати екран' : '🎙 Нотатки для викладача видно'); }
+    });
+
+    // ---------- запуск ----------
+    (async function init() {
+      if (TEACHER) return teacherInit();
+      try { META = await api('/api/ping'); setNet(true); } catch (e) { setNet(false); }
+      listen();
+      if (S.first && S.last) {
+        try { ME = (await api('/api/me?id=' + encodeURIComponent(S.id))).me; }
+        catch (e) { try { ME = (await api('/api/hello', { id: S.id, first: S.first, last: S.last })).me; } catch (_) {} }
+      }
+      if (ME) { flushQuiz(); renderMap(); } else renderStart();
+      applyFocus();
+    })();
+    setInterval(() => { if (!TEACHER && ME && view.pos) report(); }, 45000); // «онлайн» для адміна
+  })();
+  </script>
+</body>
+</html>

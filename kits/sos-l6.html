@@ -1,0 +1,111 @@
+<div class="sub-title" style="font-size:18px"><span class="orange-slash">/</span>📚 Теорія до цієї практики</div><div class="body cols-2" style="margin:0"><div class="card"><div class="card-kicker">try / catch з await</div><div class="txt">Якщо в <code>try</code> будь-який <code>await</code> кидає помилку (немає мережі, таймаут, 500), виконання одразу переходить у <code>catch</code>. Там ми не «падаємо», а йдемо по запасному плану — кеш.</div><div class="code-win" data-file="Схема"><pre class="code">try {
+  const data = await getJSON(url) // може впасти
+  writeCache(key, data)
+  return { photos: data, from: 'net' }
+} catch (err) {
+  console.log('Беремо кеш:', err.message)
+}
+// …сюди потрапляємо, якщо мережа підвела</pre></div></div><div class="card"><div class="card-kicker">Файли синхронно — fs</div><div class="txt"><code>mkdirSync(dir, { recursive: true })</code> — створює папку разом з батьківськими і не свариться, якщо вже є. <code>writeFileSync(file, текст)</code> / <code>readFileSync(file, 'utf8')</code>. Обʼєкт ↔ текст — <code>JSON.stringify</code> / <code>JSON.parse</code>. Шлях — через <code>join()</code>, щоб працювали і <code>/</code>, і <code>\</code>.</div></div><div class="card"><div class="card-kicker">Promise.all — паралельно</div><div class="txt">Мініатюр 12. Якщо качати по черзі — 12 × 200 мс = 2,4 с. <code>Promise.all(list.map(async …))</code> запускає всі одразу і чекає, поки завершаться всі — ~0,3 с. Якщо впаде хоч одна — впаде й <code>Promise.all</code> (і ми підемо в кеш).</div></div><div class="card"><div class="card-kicker">Картинка → data URL</div><div class="txt"><code>res.arrayBuffer()</code> — сирі байти файлу. <code>Buffer.from(…)</code> — зручна обгортка Node. <code>.toString('base64')</code> — байти текстом з 64 символів. Попереду дописуємо тип з заголовка <code>content-type</code>.</div><div class="code-win" data-file="Формат"><pre class="code">data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQ…
+     тип ^   спосіб ^   ^ сама картинка</pre></div></div></div><div class="sub-title" style="font-size:18px;margin-top:6px"><span class="orange-slash">/</span>🧩 Розвʼязок крок за кроком</div><div class="big-idea" style="font-size:clamp(17px,1.6vw,22px)">Офлайн-режим: зберігаємо кожну вдалу відповідь і читаємо її, коли мережа підвела. Картинки — всередині кешу як data URL.</div><div class="sos-steps"><div class="sos-step"><div class="sos-n">1</div><div class="stack"><div class="card-title">cache.js</div><div class="txt"><code>writeCache</code> створює папку і пише <code>{ savedAt, data }</code>. <code>readCache</code> читає або повертає <code>null</code>, якщо файлу ще немає (catch без змінної — нам не важлива причина).</div><div class="code-win" data-file="src/main/cache.js"><pre class="code">// 💾 Кеш у папці userData: зберегти JSON і прочитати його, коли немає інтернету.
+import { mkdirSync, readFileSync, writeFileSync } from 'fs'
+import { join } from 'path'
+import { CACHE_DIR } from './config'
+
+export function writeCache(name, data) {
+  mkdirSync(CACHE_DIR(), { recursive: true })
+  const record = { savedAt: Date.now(), data }
+  writeFileSync(join(CACHE_DIR(), name + '.json'), JSON.stringify(record))
+}
+
+export function readCache(name) {
+  try {
+    return JSON.parse(readFileSync(join(CACHE_DIR(), name + '.json'), 'utf8'))
+  } catch {
+    return null // кешу ще немає
+  }
+}</pre></div></div></div><div class="sos-step"><div class="sos-n">2</div><div class="stack"><div class="card-title">toDataUrl і нові listPhotos / photoOfDay</div><div class="txt">Мініатюри завантажуємо паралельно (<code>Promise.all</code>) і перетворюємо на data URL. Схема «мережа → кеш → повідомлення». Для фото дня — навпаки: спершу кеш з сьогоднішньою датою.</div><div class="code-win" data-file="src/main/photos.js"><pre class="code">// 🌐 Фото з інтернету: галерея, фото дня, офлайн-режим.
+import { ipcMain, net } from 'electron'
+import { API, PER_PAGE, TIMEOUT } from './config'
+import { readCache, writeCache } from './cache'
+
+// запит з таймаутом: не чекаємо вічно, якщо сервер мовчить
+async function getJSON(url) {
+  const res = await net.fetch(url, { signal: AbortSignal.timeout(TIMEOUT) })
+  if (!res.ok) throw new Error('Сервер відповів ' + res.status)
+  return res.json()
+}
+
+// картинку перетворюємо на data URL — так її можна зберегти в кеш і показати офлайн
+async function toDataUrl(url) {
+  const res = await net.fetch(url, { signal: AbortSignal.timeout(TIMEOUT) })
+  if (!res.ok) throw new Error('Не вдалося завантажити картинку')
+  const buf = Buffer.from(await res.arrayBuffer())
+  return `data:${res.headers.get('content-type') || 'image/jpeg'};base64,${buf.toString('base64')}`
+}
+
+// одне фото з API → обʼєкт, зручний для React
+function shape(p) {
+  return {
+    id: p.id,
+    author: p.author,
+    width: p.width,
+    height: p.height,
+    page: p.url, // сторінка автора на Unsplash
+    thumb: `${API}/id/${p.id}/400/250`,
+    full: p.download_url // оригінал — великий файл для завантаження
+  }
+}
+
+// ---------- Практика 1 + 3: галерея з офлайн-режимом ----------
+async function listPhotos(page = 1) {
+  const key = 'photos-' + page
+  if (net.isOnline()) {
+    try {
+      const list = await getJSON(`${API}/v2/list?page=${page}&amp;limit=${PER_PAGE}`)
+      const photos = await Promise.all(
+        list.map(async (p) =&gt; {
+          const photo = shape(p)
+          photo.thumb = await toDataUrl(photo.thumb) // для кешу — сама картинка, а не посилання
+          return photo
+        })
+      )
+      writeCache(key, photos)
+      return { photos, from: 'net' }
+    } catch (err) {
+      console.log('Мережа підвела, беремо кеш:', err.message)
+    }
+  }
+  const cached = readCache(key)
+  if (cached) return { photos: cached.data, from: 'cache', savedAt: cached.savedAt }
+  return { photos: [], from: 'none', error: 'Немає інтернету, а збережених фото ще немає' }
+}
+
+// ---------- Практика 2 + 3: фото дня ----------
+async function photoOfDay() {
+  const today = new Date().toISOString().slice(0, 10) // 2027-01-15 — однакове фото для всіх на цей день
+  const cached = readCache('day')
+  if (cached &amp;&amp; cached.data.date === today) return { ...cached.data, from: 'cache' }
+
+  if (net.isOnline()) {
+    try {
+      // «фото дня» без випадковості: номер дня → сторінка і місце у списку.
+      // Сьогодні в усіх однакове фото, завтра — інше.
+      const n = Math.floor(Date.now() / 86400000) // скільки днів минуло з 1970 року
+      const list = await getJSON(`${API}/v2/list?page=${(n % 10) + 1}&amp;limit=30`)
+      const info = list[n % list.length]
+      const day = { ...shape(info), date: today, image: await toDataUrl(`${API}/id/${info.id}/1280/720`) }
+      writeCache('day', day)
+      return { ...day, from: 'net' }
+    } catch (err) {
+      console.log('Фото дня з мережі не вийшло:', err.message)
+    }
+  }
+  if (cached) return { ...cached.data, from: 'cache', old: true } // учорашнє — краще, ніж нічого
+  return { error: 'Немає інтернету' }
+}
+
+export function setupPhotos() {
+  ipcMain.handle('photos:list', (_e, page) =&gt; listPhotos(Number(page) || 1))
+  ipcMain.handle('photos:day', () =&gt; photoOfDay())
+  ipcMain.handle('net:online', () =&gt; net.isOnline())
+}</pre></div></div></div></div>

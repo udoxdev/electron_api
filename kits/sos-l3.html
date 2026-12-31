@@ -1,0 +1,44 @@
+<div class="sub-title" style="font-size:18px"><span class="orange-slash">/</span>📚 Теорія до цієї практики</div><div class="body cols-2" style="margin:0"><div class="card"><div class="card-kicker">Як працює invoke ↔ handle</div><div class="txt">У вікні <code>ipcRenderer.invoke('photos:list', 2)</code> повертає <strong>Promise</strong>. У main <code>ipcMain.handle('photos:list', (event, page) =&gt; …)</code> отримує ті самі аргументи після <code>event</code>. Те, що handler <strong>поверне</strong> (або поверне його Promise), і буде результатом invoke у вікні.</div><div class="code-win" data-file="Пара каналів"><pre class="code">// preload
+photos: (page) =&gt; ipcRenderer.invoke('photos:list', page)
+
+// main
+ipcMain.handle('photos:list', (_e, page) =&gt; listPhotos(page))</pre></div></div><div class="card"><div class="card-kicker">Що можна передати через IPC</div><div class="txt">Лише <strong>прості дані</strong>: числа, рядки, масиви, обʼєкти з них. Обʼєкт <code>Response</code>, функції, класи — ні: буде помилка «An object could not be cloned». Тому з main повертаємо вже готовий масив, а не сам <code>res</code>.</div></div><div class="card"><div class="card-kicker">Адреса з параметрами</div><div class="txt">Після <code>?</code> — параметри запиту, через <code>&amp;</code>. Їх зручно збирати шаблонним рядком.</div><div class="code-win" data-file="Адреса Picsum"><pre class="code">`${API}/v2/list?page=${page}&amp;limit=${PER_PAGE}`
+// https://picsum.photos/v2/list?page=2&amp;limit=12
+//                          сторінка ^      ^ скільки</pre></div></div><div class="card"><div class="card-kicker">Відповідь → потрібна форма</div><div class="txt"><code>list.map(shape)</code> проходить по кожному фото і повертає новий масив обʼєктів у форматі, який чекає React: <code>id</code>, <code>author</code>, <code>thumb</code>, <code>full</code>. Сам <code>shape</code> уже готовий — його треба лише застосувати.</div></div></div><div class="sub-title" style="font-size:18px;margin-top:6px"><span class="orange-slash">/</span>🧩 Розвʼязок крок за кроком</div><div class="big-idea" style="font-size:clamp(17px,1.6vw,22px)">Галерея — це три шматки в <code>photos.js</code>: запит з перевірками, перетворення списку і канал IPC.</div><div class="sos-steps"><div class="sos-step"><div class="sos-n">1</div><div class="stack"><div class="card-title">getJSON — запит з перевірками</div><div class="txt"><code>net.fetch</code> з <code>AbortSignal.timeout</code> — не чекаємо вічно. <code>res.ok</code> — бо 404 не кидає помилку сам. <code>res.json()</code> — читаємо тіло.</div></div></div><div class="sos-step"><div class="sos-n">2</div><div class="stack"><div class="card-title">listPhotos — список і shape</div><div class="txt">Запит на <code>/v2/list</code> з номером сторінки і кількістю. Кожен елемент проганяємо через готовий <code>shape()</code> і повертаємо <code>{ photos, from: 'net' }</code>.</div></div></div><div class="sos-step"><div class="sos-n">3</div><div class="stack"><div class="card-title">Канали</div><div class="txt"><code>photos:list</code> — те, що викликає галерея; <code>net:online</code> — знадобиться пізніше. Номер сторінки приходить другим аргументом handler-а.</div></div></div><div class="sos-step"><div class="sos-n">4</div><div class="stack"><div class="card-title">Увесь файл після практики</div><div class="txt">Так виглядає <code>src/main/photos.js</code>. Той самий стан — в архіві нижче.</div><div class="code-win" data-file="src/main/photos.js"><pre class="code">// 🌐 Фото з інтернету: галерея, фото дня, офлайн-режим.
+import { ipcMain, net } from 'electron'
+import { API, PER_PAGE, TIMEOUT } from './config'
+// ✏️ Практика 3: import { readCache, writeCache } from './cache'
+
+// запит з таймаутом: не чекаємо вічно, якщо сервер мовчить
+async function getJSON(url) {
+  const res = await net.fetch(url, { signal: AbortSignal.timeout(TIMEOUT) })
+  if (!res.ok) throw new Error('Сервер відповів ' + res.status)
+  return res.json()
+}
+
+// одне фото з API → обʼєкт, зручний для React
+function shape(p) {
+  return {
+    id: p.id,
+    author: p.author,
+    width: p.width,
+    height: p.height,
+    page: p.url, // сторінка автора на Unsplash
+    thumb: `${API}/id/${p.id}/400/250`,
+    full: p.download_url // оригінал — великий файл для завантаження
+  }
+}
+
+// ---------- Практика 1: галерея ----------
+async function listPhotos(page = 1) {
+  const list = await getJSON(`${API}/v2/list?page=${page}&amp;limit=${PER_PAGE}`)
+  return { photos: list.map(shape), from: 'net' }
+}
+
+// ✏️ Практика 2: async function photoOfDay() → { ...фото, date, image }
+
+export function setupPhotos() {
+  ipcMain.handle('photos:list', (_e, page) =&gt; listPhotos(Number(page) || 1))
+  ipcMain.handle('net:online', () =&gt; net.isOnline())
+  // ✏️ Практика 2: ipcMain.handle('photos:day', …)
+}</pre></div></div></div></div>

@@ -1,0 +1,37 @@
+<div class="sub-title" style="font-size:18px"><span class="orange-slash">/</span>📚 Теорія до цієї практики</div><div class="body cols-2" style="margin:0"><div class="card"><div class="card-kicker">process.platform</div><div class="txt"><code>'win32'</code> — Windows (навіть 64-бітна), <code>'darwin'</code> — macOS, <code>'linux'</code> — Linux. Програма одна, а команди для кожної системи — різні.</div></div><div class="card"><div class="card-kicker">execFile і Promise</div><div class="txt"><code>execFile(програма, [аргументи], callback)</code> запускає програму системи. Колбек ми обгортаємо в Promise (готова функція <code>run</code>), щоб писати <code>await run(…)</code>.</div><div class="code-win" data-file="run"><pre class="code">await run('osascript', ['-e', 'команда'])
+// помилка → reject → потрапить у catch</pre></div></div><div class="card"><div class="card-kicker">Чому execFile, а не exec</div><div class="txt"><code>exec('команда ' + шлях)</code> склеює рядок — шлях з пробілом чи лапкою зламає команду (або виконає зайве). <code>execFile</code> передає аргументи окремо — безпечно.</div></div><div class="card"><div class="card-kicker">Помилки — у відповідь, не в падіння</div><div class="txt">Канал <code>wallpaper:set</code> ловить помилку і повертає <code>{ ok: false, error }</code>. Тоді React покаже «⚠️ …», а не «Error invoking remote method».</div></div></div><div class="sub-title" style="font-size:18px;margin-top:6px"><span class="orange-slash">/</span>🧩 Розвʼязок крок за кроком</div><div class="big-idea" style="font-size:clamp(17px,1.6vw,22px)">Шпалери: вибираємо команду за <code>process.platform</code> і запускаємо її через <code>execFile</code>.</div><div class="sos-steps"><div class="sos-step"><div class="sos-n">1</div><div class="stack"><div class="card-title">setWallpaper і канал</div><div class="txt">Кожна гілка — своя програма системи. Канал ловить помилку і повертає <code>{ ok: false, error }</code> — тоді React покаже повідомлення, а не впаде.</div><div class="code-win" data-file="src/main/wallpaper.js"><pre class="code">// 🖥 Встановити картинку як шпалери робочого столу — своя команда для кожної ОС.
+import { ipcMain } from 'electron'
+import { execFile } from 'child_process'
+
+function run(cmd, args) {
+  return new Promise((resolve, reject) =&gt; {
+    execFile(cmd, args, (err) =&gt; (err ? reject(err) : resolve()))
+  })
+}
+
+export async function setWallpaper(file) {
+  if (process.platform === 'win32') {
+    // Windows: функція SystemParametersInfo з user32.dll через PowerShell
+    const path = file.replace(/'/g, "''")
+    const ps = `Add-Type -TypeDefinition 'using System.Runtime.InteropServices; public class W { [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int SystemParametersInfo(int a, int b, string c, int d); }'; [W]::SystemParametersInfo(20, 0, '${path}', 3) | Out-Null`
+    await run('powershell.exe', ['-NoProfile', '-Command', ps])
+  } else if (process.platform === 'darwin') {
+    // macOS: AppleScript (перший раз система попросить дозвіл)
+    await run('osascript', ['-e', `tell application "System Events" to tell every desktop to set picture to POSIX file "${file}"`])
+  } else {
+    // Linux (GNOME): gsettings для світлої і темної теми
+    await run('gsettings', ['set', 'org.gnome.desktop.background', 'picture-uri', 'file://' + file])
+    await run('gsettings', ['set', 'org.gnome.desktop.background', 'picture-uri-dark', 'file://' + file]).catch(() =&gt; {})
+  }
+}
+
+export function setupWallpaper() {
+  ipcMain.handle('wallpaper:set', async (_e, file) =&gt; {
+    try {
+      await setWallpaper(file)
+      return { ok: true }
+    } catch (err) {
+      return { ok: false, error: err.message }
+    }
+  })
+}</pre></div></div></div></div>

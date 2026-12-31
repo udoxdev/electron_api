@@ -1,0 +1,9 @@
+{
+  "name": "creator-electron-8-levels",
+  "version": "1.0.0",
+  "description": "Creator IT Academy · Electron, урок 8 «Шпалери дня»: мережа, офлайн, завантаження — урок у рівнях",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}
